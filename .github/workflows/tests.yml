@@ -33,4 +33,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements_test.txt
       - run: pip install -r requirements_test.txt
+      # The test plugin pins an older Home Assistant. Nudoro needs the version
+      # in hacs.json (config subentries, LLM tool annotations), so test on it.
+      - run: pip install "homeassistant==2026.10.4"
       - run: pytest
