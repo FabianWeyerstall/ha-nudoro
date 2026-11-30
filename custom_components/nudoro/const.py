@@ -8,12 +8,25 @@ from typing import Final
 from homeassistant.const import Platform
 
 DOMAIN: Final = "nudoro"
-PLATFORMS: Final = [Platform.SENSOR]
+PLATFORMS: Final = [Platform.BUTTON, Platform.EVENT, Platform.SENSOR, Platform.SWITCH]
 
 CONF_SHADOW_MODE: Final = "shadow_mode"
 CONF_DETECTORS: Final = "detectors"
 CONF_WEATHER_ENTITY: Final = "weather_entity"
 DEFAULT_SHADOW_MODE: Final = True
+
+# Delivery settings, shared by all recipients.
+CONF_DIGEST_TIME: Final = "digest_time"
+CONF_QUIET_START: Final = "quiet_start"
+CONF_QUIET_END: Final = "quiet_end"
+CONF_DAILY_BUDGET: Final = "daily_budget"
+
+# Recipients are config subentries of this type.
+SUBENTRY_RECIPIENT: Final = "recipient"
+CONF_NOTIFY_SERVICE: Final = "notify_service"
+CONF_PERSON: Final = "person"
+CONF_ADMIN: Final = "admin"
+CONF_CATEGORIES: Final = "categories"
 
 STORAGE_KEY: Final = f"{DOMAIN}.findings"
 STORAGE_VERSION: Final = 1
@@ -22,6 +35,17 @@ SAVE_DELAY: Final = 10  # seconds
 EVALUATION_INTERVAL: Final = timedelta(minutes=1)
 WEATHER_REFRESH_INTERVAL: Final = timedelta(minutes=15)
 STATE_CHANGE_COOLDOWN: Final = 2.0  # seconds
+
+# Long-term statistics: recent hours are read a few minutes after each full
+# hour, profiles are rebuilt once a night and shortly after start.
+BASELINE_RECENT_MINUTE: Final = 7
+BASELINE_PROFILE_HOUR: Final = 3
+BASELINE_PROFILE_MINUTE: Final = 17
+BASELINE_STARTUP_DELAY: Final = timedelta(seconds=90)
+
+# "Later" on a notification hides the finding for this long, then reminds.
+LATER_DELAY: Final = timedelta(hours=1)
+EVENT_NOTIFICATION_ACTION: Final = "mobile_app_notification_action"
 
 # Fired on the event bus for every new finding, for users' own automations.
 EVENT_FINDING: Final = f"{DOMAIN}_finding"

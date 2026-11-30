@@ -6,10 +6,13 @@ registries. Detectors only ever see this plain data.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from typing import Final
+from datetime import UTC, datetime, timedelta, tzinfo
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from .baseline import BaselineReading
 
 # Users put this label on entities Nudoro should never look at.
 IGNORE_LABEL: Final = "nudoro_ignore"
@@ -33,6 +36,8 @@ class EntitySnapshot:
     # The integration that provides the entity, for example "zha".
     platform: str | None = None
     unit: str | None = None
+    # "measurement", "total" or "total_increasing" for sensors with statistics.
+    state_class: str | None = None
 
     @property
     def domain(self) -> str:
@@ -79,6 +84,10 @@ class HouseSnapshot:
     entities: tuple[EntitySnapshot, ...] = ()
     # Time until rain is expected; None means no rain expected or unknown.
     rain_expected_in: timedelta | None = None
+    # Normal values and recent hours per sensor, from long-term statistics.
+    baselines: Mapping[str, BaselineReading] = field(default_factory=dict, hash=False)
+    # The home's time zone: weekdays and hours of day are local.
+    timezone: tzinfo = UTC
 
     def relevant(
         self, domains: Iterable[str], device_classes: Iterable[str] | None = None
@@ -96,6 +105,13 @@ class HouseSnapshot:
             and IGNORE_LABEL not in entity.labels
             and (class_set is None or entity.device_class in class_set)
         ]
+
+    def get(self, entity_id: str) -> EntitySnapshot | None:
+        """Return one entity by its ID."""
+        for entity in self.entities:
+            if entity.entity_id == entity_id:
+                return entity
+        return None
 
     def device_entities(self, device_id: str | None) -> list[EntitySnapshot]:
         """Return all entities of a device (none if the device is unknown)."""

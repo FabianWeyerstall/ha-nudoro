@@ -1,0 +1,164 @@
+"""Texts for notifications in German and English.
+
+The panel has the same templates in JavaScript. Detectors store a
+``reason_key`` and ``reason_data``; this module turns them into a sentence.
+Unknown keys fall back to the English ``reason`` the detector wrote.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from typing import Any, Final
+
+from .models import Finding
+
+_Template = Callable[[Mapping[str, Any]], str]
+
+
+def _number(value: Any, language: str) -> str:
+    """Format a number the way people of that language write it."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return str(value)
+    text = f"{value:,.3f}".rstrip("0").rstrip(".")
+    if language == "de":
+        text = text.replace(",", "\u202f").replace(".", ",")
+    else:
+        text = text.replace(",", "\u202f")
+    return text
+
+
+def _amount(data: Mapping[str, Any], name: str, language: str) -> str:
+    unit = data.get("unit") or ""
+    return f"{_number(data.get(name), language)} {unit}".strip()
+
+
+def _battery(data: Mapping[str, Any], language: str) -> str:
+    if data.get("level") is None:
+        return (
+            f"{data['entity']}: Batterie schwach"
+            if language == "de"
+            else f"{data['entity']}: battery low"
+        )
+    if language == "de":
+        return f"{data['entity']}: Batterie bei {data['level']} %"
+    return f"{data['entity']}: battery at {data['level']} %"
+
+
+_TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
+    "en": {
+        "window_rain": lambda d: (
+            f"Rain in about {d['minutes']} min and {d['entity']} is open"
+        ),
+        "open_too_long": lambda d: (
+            f"{d['entity']} has been open for {d['minutes']} min"
+        ),
+        "nobody_home_open": lambda d: f"Nobody is home and {d['entity']} is open",
+        "battery_low": lambda d: _battery(d, "en"),
+        "unavailable": lambda d: f"{d['entity']} has not reported for {d['hours']} h",
+        "baseline_high": lambda d: (
+            f"{d['entity']}: {d['hours']} h well above normal "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_low": lambda d: (
+            f"{d['entity']}: {d['hours']} h well below normal "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_day_high": lambda d: (
+            f"{d['entity']}: yesterday well above normal "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_day_low": lambda d: (
+            f"{d['entity']}: yesterday well below normal "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "appliance_done": lambda d: f"{d['entity']} is done",
+        "expected_run_missing": lambda d: (
+            f"{d['entity']} has not run for {d['hours']} h, it usually does"
+        ),
+    },
+    "de": {
+        "window_rain": lambda d: (
+            f"Regen in etwa {d['minutes']} min und {d['entity']} ist offen"
+        ),
+        "open_too_long": lambda d: f"{d['entity']} ist seit {d['minutes']} min offen",
+        "nobody_home_open": lambda d: (
+            f"Niemand ist zu Hause und {d['entity']} ist offen"
+        ),
+        "battery_low": lambda d: _battery(d, "de"),
+        "unavailable": lambda d: f"{d['entity']} meldet sich seit {d['hours']} h nicht",
+        "baseline_high": lambda d: (
+            f"{d['entity']}: seit {d['hours']} h deutlich über normal "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_low": lambda d: (
+            f"{d['entity']}: seit {d['hours']} h deutlich unter normal "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_day_high": lambda d: (
+            f"{d['entity']}: gestern deutlich über normal "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_day_low": lambda d: (
+            f"{d['entity']}: gestern deutlich unter normal "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "appliance_done": lambda d: f"{d['entity']} ist fertig",
+        "expected_run_missing": lambda d: (
+            f"{d['entity']} lief seit {d['hours']} h nicht, sonst schon"
+        ),
+    },
+}
+
+_UI: Final[Mapping[str, Mapping[str, str]]] = {
+    "en": {
+        "title": "Nudoro",
+        "digest_title": "Nudoro: daily brief",
+        "digest_more": "and {count} more in the Nudoro panel",
+        "helpful": "Helpful",
+        "annoying": "Annoying",
+        "acknowledge": "Got it",
+        "later": "Later",
+        "nothing": "Nothing notable right now.",
+        "open_intro": "Open findings:",
+    },
+    "de": {
+        "title": "Nudoro",
+        "digest_title": "Nudoro: Tagesbrief",
+        "digest_more": "und {count} weitere im Nudoro-Panel",
+        "helpful": "Hilfreich",
+        "annoying": "Nervt",
+        "acknowledge": "Abhaken",
+        "later": "Später",
+        "nothing": "Gerade gibt es nichts Bemerkenswertes.",
+        "open_intro": "Offene Befunde:",
+    },
+}
+
+
+def language_of(code: str | None) -> str:
+    """Return "de" for German, otherwise "en"."""
+    return "de" if (code or "").lower().startswith("de") else "en"
+
+
+def ui_text(key: str, language: str) -> str:
+    """Return a fixed text of notifications in ``language``."""
+    return _UI[language_of(language)][key]
+
+
+def finding_text(finding: Finding, language: str) -> str:
+    """Return the localized sentence for a finding."""
+    template = _TEMPLATES[language_of(language)].get(finding.reason_key)
+    if template is None:
+        return finding.reason
+    try:
+        return template(finding.reason_data)
+    except (KeyError, TypeError, ValueError):
+        return finding.reason

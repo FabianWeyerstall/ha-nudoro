@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nudoro einrichten",
-        "description": "Nudoro startet im Schattenmodus: Es protokolliert nur, was es dir gesagt hätte, und benachrichtigt noch niemanden.",
+        "description": "Nudoro startet im Schattenmodus: Es protokolliert nur, was es dir gesagt hätte, und benachrichtigt noch niemanden. Empfänger fügst du danach auf der Seite der Integration hinzu.",
         "data": {
           "weather_entity": "Wetter-Entität"
         },
@@ -23,13 +23,72 @@
         "data": {
           "shadow_mode": "Schattenmodus",
           "detectors": "Detektoren",
-          "weather_entity": "Wetter-Entität"
+          "weather_entity": "Wetter-Entität",
+          "digest_time": "Tagesbrief um",
+          "quiet_start": "Ruhezeit ab",
+          "quiet_end": "Ruhezeit bis",
+          "daily_budget": "Unterbrechungen pro Person und Tag"
         },
         "data_description": {
           "shadow_mode": "Befunde nur protokollieren. Solange das an ist, wird niemand benachrichtigt.",
           "detectors": "Worauf Nudoro achtet. Wer einen Detektor abschaltet, schließt dessen offene Befunde.",
-          "weather_entity": "Damit warnt Nudoro vor offenen Fenstern, bevor Regen kommt. Braucht eine stündliche Vorhersage."
+          "weather_entity": "Damit warnt Nudoro vor offenen Fenstern, bevor Regen kommt. Braucht eine stündliche Vorhersage.",
+          "digest_time": "Wann der Tagesbrief mit allem kommt, was warten konnte.",
+          "quiet_start": "Ab dann keine Pushes mehr, außer kritischen. Gleiche Zeit für Beginn und Ende heißt: keine Ruhezeit.",
+          "quiet_end": "Zurückgehaltene Befunde, die noch offen sind, gehen dann raus.",
+          "daily_budget": "Pushes darüber hinaus wandern in den Tagesbrief. Kritische Befunde kommen immer durch."
         }
+      }
+    }
+  },
+  "config_subentries": {
+    "recipient": {
+      "initiate_flow": {
+        "user": "Empfänger hinzufügen",
+        "reconfigure": "Empfänger bearbeiten"
+      },
+      "entry_type": "Empfänger",
+      "step": {
+        "user": {
+          "title": "Empfänger hinzufügen",
+          "description": "Wer welche Befunde auf welchem Handy bekommt.",
+          "data": {
+            "name": "Name",
+            "notify_service": "Benachrichtigungsdienst",
+            "person": "Person",
+            "admin": "Admin",
+            "categories": "Kategorien"
+          },
+          "data_description": {
+            "name": "So nennt Nudoro diesen Empfänger.",
+            "notify_service": "Meist die Companion App: mobile_app_… Nur dort gibt es Knöpfe.",
+            "person": "Optional. Befunde für den „nächsten Moment“ warten dann, bis die Person zu Hause ist.",
+            "admin": "Admins bekommen alle Kategorien, egal was unten angehakt ist.",
+            "categories": "Was dieser Empfänger bekommt. Neue Mitglieder starten ohne Kategorie."
+          }
+        },
+        "reconfigure": {
+          "title": "Empfänger bearbeiten",
+          "data": {
+            "name": "Name",
+            "notify_service": "Benachrichtigungsdienst",
+            "person": "Person",
+            "admin": "Admin",
+            "categories": "Kategorien"
+          },
+          "data_description": {
+            "notify_service": "Meist die Companion App: mobile_app_… Nur dort gibt es Knöpfe.",
+            "person": "Optional. Befunde für den „nächsten Moment“ warten dann, bis die Person zu Hause ist.",
+            "admin": "Admins bekommen alle Kategorien, egal was unten angehakt ist.",
+            "categories": "Was dieser Empfänger bekommt."
+          }
+        }
+      },
+      "error": {
+        "unknown_service": "Diesen Benachrichtigungsdienst gibt es nicht."
+      },
+      "abort": {
+        "reconfigure_successful": "Der Empfänger wurde geändert."
       }
     }
   },
@@ -40,7 +99,25 @@
         "open_too_long": "Fenster, Tür oder Garagentor zu lange offen",
         "nobody_home_open": "Niemand zu Hause und etwas offen",
         "battery_low": "Batterie schwach",
-        "unavailable": "Gerät meldet sich seit Stunden nicht"
+        "unavailable": "Gerät meldet sich seit Stunden nicht",
+        "baseline": "Abweichung vom Normalwert (Verbrauch und markierte Sensoren)"
+      }
+    },
+    "categories": {
+      "options": {
+        "security": "Sicherheit",
+        "weather_building": "Wetter und Gebäude",
+        "energy": "Energie und Verbrauch",
+        "household": "Haushalt und Geräte",
+        "device_health": "Gerätezustand",
+        "comfort": "Komfort"
+      }
+    },
+    "feedback": {
+      "options": {
+        "helpful": "Hilfreich",
+        "annoying": "Nervt",
+        "none": "Bewertung löschen"
       }
     }
   },
@@ -52,6 +129,95 @@
       "shadow_log": {
         "name": "Schattenprotokoll"
       }
+    },
+    "switch": {
+      "shadow_mode": {
+        "name": "Schattenmodus"
+      }
+    },
+    "button": {
+      "send_digest": {
+        "name": "Tagesbrief jetzt senden"
+      }
+    },
+    "event": {
+      "new_finding": {
+        "name": "Neuer Befund",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "security": "Sicherheit",
+              "weather_building": "Wetter und Gebäude",
+              "energy": "Energie und Verbrauch",
+              "household": "Haushalt und Geräte",
+              "device_health": "Gerätezustand",
+              "comfort": "Komfort"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "feedback": {
+      "name": "Befund bewerten",
+      "description": "Bewertet einen Befund als hilfreich oder nervig oder löscht die Bewertung.",
+      "fields": {
+        "finding_id": {
+          "name": "Befund-ID",
+          "description": "Die finding_id aus dem Ereignis oder aus „Befunde abrufen“."
+        },
+        "feedback": {
+          "name": "Bewertung",
+          "description": "Hilfreich, nervt oder Bewertung löschen."
+        }
+      }
+    },
+    "acknowledge": {
+      "name": "Befund abhaken",
+      "description": "Blendet einen Befund aus, bis die Situation vorbei ist, und entfernt seine Benachrichtigungen.",
+      "fields": {
+        "finding_id": {
+          "name": "Befund-ID",
+          "description": "Die finding_id aus dem Ereignis oder aus „Befunde abrufen“."
+        }
+      }
+    },
+    "snooze": {
+      "name": "Befund verschieben",
+      "description": "Blendet einen Befund für eine Weile aus.",
+      "fields": {
+        "finding_id": {
+          "name": "Befund-ID",
+          "description": "Die finding_id aus dem Ereignis oder aus „Befunde abrufen“."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "Wie lange der Befund ausgeblendet wird."
+        }
+      }
+    },
+    "get_findings": {
+      "name": "Befunde abrufen",
+      "description": "Gibt die offenen Befunde als Antwortdaten zurück.",
+      "fields": {
+        "include_hidden": {
+          "name": "Ausgeblendete einschließen",
+          "description": "Auch abgehakte, verschobene und Schatten-Befunde zurückgeben."
+        }
+      }
+    },
+    "send_digest": {
+      "name": "Tagesbrief senden",
+      "description": "Schickt allen Empfängern jetzt ihren Tagesbrief."
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Nudoro ist nicht eingerichtet."
+    },
+    "finding_not_found": {
+      "message": "Einen Befund {finding_id} gibt es nicht."
     }
   }
 }

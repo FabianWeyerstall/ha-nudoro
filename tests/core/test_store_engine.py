@@ -206,7 +206,8 @@ class TestEngine:
             rain_in=RAIN,
         )
         result = Engine(FindingStore()).run(snap, build_detectors(DETECTOR_IDS))
-        assert {f.detector for f in result.new} == set(DETECTOR_IDS)
+        # The baseline detector needs statistics, which this home has none of.
+        assert {f.detector for f in result.new} == set(DETECTOR_IDS) - {"baseline"}
 
 
 def test_shadow_summary_and_visible_findings() -> None:

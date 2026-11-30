@@ -4,7 +4,10 @@
   "after_dependencies": [
     "frontend",
     "http",
+    "mobile_app",
+    "notify",
     "panel_custom",
+    "recorder",
     "websocket_api"
   ],
   "codeowners": [
@@ -18,5 +21,5 @@
   "issue_tracker": "https://github.com/FabianWeyerstall/ha-nudoro/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.4.0"
 }
