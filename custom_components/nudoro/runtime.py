@@ -77,7 +77,12 @@ from .core.store import FindingStore
 
 _LOGGER = logging.getLogger(__name__)
 
-_WATCHED_PREFIXES = tuple(f"{domain}." for domain in WATCHED_DOMAINS)
+# Changes in these domains trigger an evaluation within seconds. Numeric
+# sensors change all the time (power, energy) and nothing about them is
+# urgent, so they are picked up by the evaluation every minute instead.
+_INSTANT_PREFIXES = tuple(
+    f"{domain}." for domain in WATCHED_DOMAINS if domain != "sensor"
+)
 
 type NudoroConfigEntry = ConfigEntry[NudoroRuntime]
 
@@ -303,10 +308,15 @@ class NudoroRuntime:
             self.store.acknowledge(finding.uid, now)
             await self.async_clear_notifications(finding)
         elif kind == "LATER":
-            self.store.snooze(finding.uid, now + LATER_DELAY)
-            await self.async_clear_notifications(finding)
-            # Remind again once the snooze ends.
-            finding.delivered_to = ()
+            await self.async_snooze(finding, now + LATER_DELAY)
+            return
+        self.async_store_changed()
+
+    async def async_snooze(self, finding: Finding, until: datetime) -> None:
+        """Hide a finding until ``until``, then remind its recipients again."""
+        self.store.snooze(finding.uid, until)
+        await self.async_clear_notifications(finding)
+        finding.delivered_to = ()
         self.async_store_changed()
 
     def delivery_status(self) -> dict[str, Any]:
@@ -461,7 +471,11 @@ class NudoroRuntime:
 
     @callback
     def _is_watched(self, event_data: EventStateChangedData) -> bool:
-        return event_data["entity_id"].startswith(_WATCHED_PREFIXES)
+        if not event_data["entity_id"].startswith(_INSTANT_PREFIXES):
+            return False
+        old, new = event_data["old_state"], event_data["new_state"]
+        # Attribute-only updates change nothing a detector looks at.
+        return old is None or new is None or old.state != new.state
 
     @callback
     def _handle_state_changed(self, _event: Event[EventStateChangedData]) -> None:

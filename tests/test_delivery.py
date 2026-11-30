@@ -340,3 +340,26 @@ async def test_missing_phone_is_harmless(
     entry = await setup_nudoro(hass)
     finding = entry.runtime_data.store.open_findings()[0]
     assert finding.delivered_to == ()
+
+
+async def test_numeric_sensors_wait_for_the_minute(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Sensor changes are picked up by the minute interval, doors at once."""
+    freezer.move_to(MIDDAY)
+    entry = await setup_nudoro(hass, shadow=True)
+    store = entry.runtime_data.store
+    hass.states.async_set(
+        "sensor.remote_battery",
+        "5",
+        {"device_class": "battery", "unit_of_measurement": "%"},
+    )
+    freezer.tick(timedelta(seconds=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert store.open_findings() == []
+
+    freezer.tick(timedelta(seconds=60))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert [f.detector for f in store.open_findings()] == ["battery_low"]

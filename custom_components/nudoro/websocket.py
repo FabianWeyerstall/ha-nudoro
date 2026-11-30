@@ -173,19 +173,21 @@ def ws_acknowledge(
         ),
     }
 )
-@callback
-def ws_snooze(
+@websocket_api.async_response
+async def ws_snooze(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Hide a finding for a while."""
-    until = dt_util.utcnow() + timedelta(minutes=msg["minutes"])
-    _act(
-        hass,
-        connection,
-        msg,
-        lambda runtime, uid: runtime.store.snooze(uid, until),
-        clear=True,
+    """Hide a finding for a while; its recipients are reminded afterwards."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    if (finding := runtime.store.find(msg["finding_id"])) is None:
+        connection.send_error(msg["id"], "not_found", "Finding not found")
+        return
+    await runtime.async_snooze(
+        finding, dt_util.utcnow() + timedelta(minutes=msg["minutes"])
     )
+    connection.send_result(msg["id"], finding_details(finding))
 
 
 @websocket_api.require_admin
