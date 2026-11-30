@@ -4,15 +4,22 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from custom_components.nudoro.core.detectors import DETECTOR_IDS, build_detectors
 from custom_components.nudoro.core.engine import Engine
 from custom_components.nudoro.core.models import (
     DeliveryTier,
+    FeedbackKind,
     Finding,
     FindingStatus,
     ProposedAction,
 )
-from custom_components.nudoro.core.report import shadow_summary, visible_open_findings
+from custom_components.nudoro.core.report import (
+    detector_stats,
+    shadow_summary,
+    visible_open_findings,
+)
 from custom_components.nudoro.core.snapshot import HouseSnapshot
 from custom_components.nudoro.core.store import (
     FindingStore,
@@ -212,7 +219,7 @@ def test_shadow_summary_and_visible_findings() -> None:
     assert summary["by_tier"] == {"immediate": 1}
     assert summary["by_detector"] == {"window_rain": 1}
     assert summary["entries"][0]["key"] == "window_rain:binary_sensor.bath"
-    assert len(visible_open_findings(store)) == 1
+    assert len(visible_open_findings(store, NOW)) == 1
 
     silent = Finding(
         key="silent",
@@ -222,4 +229,67 @@ def test_shadow_summary_and_visible_findings() -> None:
         status=FindingStatus.DISCARDED,
     )
     store.add(silent)
-    assert len(visible_open_findings(store)) == 1
+    assert len(visible_open_findings(store, NOW)) == 1
+
+
+class TestFeedback:
+    """Rating, acknowledging and snoozing findings."""
+
+    def _engine_with_finding(self) -> tuple[Engine, Finding]:
+        engine = Engine(FindingStore())
+        result = engine.run(
+            snapshot(WINDOW_OPEN, rain_in=RAIN), build_detectors(["window_rain"])
+        )
+        return engine, result.new[0]
+
+    def test_acknowledged_finding_is_hidden_and_not_reported_again(self) -> None:
+        """'Got it' hides the finding while the window stays open."""
+        engine, finding = self._engine_with_finding()
+        engine.store.acknowledge(finding.uid, NOW)
+        assert visible_open_findings(engine.store, NOW) == []
+        later = NOW + timedelta(minutes=10)
+        result = engine.run(
+            snapshot(WINDOW_OPEN, rain_in=RAIN, now=later),
+            build_detectors(["window_rain"]),
+        )
+        assert not result.changed
+
+    def test_snoozed_finding_comes_back(self) -> None:
+        """'Later' hides the finding only until the given time."""
+        engine, finding = self._engine_with_finding()
+        engine.store.snooze(finding.uid, NOW + timedelta(hours=1))
+        assert visible_open_findings(engine.store, NOW) == []
+        assert visible_open_findings(engine.store, NOW + timedelta(hours=2)) == [
+            finding
+        ]
+
+    def test_feedback_counts_per_detector(self) -> None:
+        """Verdicts show up in the detector statistics and can be cleared."""
+        engine, finding = self._engine_with_finding()
+        engine.store.set_feedback(finding.uid, FeedbackKind.ANNOYING, NOW)
+        assert detector_stats(engine.store, NOW)["window_rain"] == {
+            "total": 1,
+            "open": 1,
+            "helpful": 0,
+            "annoying": 1,
+            "unrated": 0,
+        }
+        engine.store.set_feedback(finding.uid, None, NOW)
+        assert finding.feedback is None
+        assert detector_stats(engine.store, NOW)["window_rain"]["unrated"] == 1
+
+    def test_unknown_finding_raises(self) -> None:
+        """Acting on a finding that does not exist is an error."""
+        with pytest.raises(KeyError):
+            FindingStore().acknowledge("nope@2026-01-01T00:00:00+00:00", NOW)
+
+    def test_verdicts_survive_storage(self) -> None:
+        """Feedback, acknowledgement and snooze are saved."""
+        engine, finding = self._engine_with_finding()
+        engine.store.set_feedback(finding.uid, FeedbackKind.HELPFUL, NOW)
+        engine.store.acknowledge(finding.uid, NOW)
+        restored = FindingStore.from_dict(engine.store.to_dict())
+        again = restored.find(finding.uid)
+        assert again is not None
+        assert again.feedback is FeedbackKind.HELPFUL
+        assert again.acknowledged_at == NOW

@@ -1,7 +1,15 @@
 {
   "domain": "nudoro",
   "name": "Nudoro",
-  "codeowners": ["@FabianWeyerstall"],
+  "after_dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
+  "codeowners": [
+    "@FabianWeyerstall"
+  ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/FabianWeyerstall/ha-nudoro",
@@ -10,5 +18,5 @@
   "issue_tracker": "https://github.com/FabianWeyerstall/ha-nudoro/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

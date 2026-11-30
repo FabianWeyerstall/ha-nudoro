@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any, Final
 
-from homeassistant.const import ATTR_DEVICE_CLASS
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
@@ -40,14 +40,20 @@ def build_snapshot(
             continue
         labels: set[str] = set()
         area_id: str | None = None
+        device_id: str | None = None
+        device_name: str | None = None
+        platform: str | None = None
         if (entry := entity_registry.async_get(state.entity_id)) is not None:
             labels |= entry.labels
             area_id = entry.area_id
+            device_id = entry.device_id
+            platform = entry.platform
             if entry.device_id and (
                 device := device_registry.async_get(entry.device_id)
             ):
                 labels |= device.labels
                 area_id = area_id or device.area_id
+                device_name = device.name_by_user or device.name
         area = area_registry.async_get_area(area_id) if area_id else None
         entities.append(
             EntitySnapshot(
@@ -58,6 +64,10 @@ def build_snapshot(
                 device_class=device_class,
                 area=area.name if area else None,
                 labels=frozenset(labels),
+                device_id=device_id,
+                device_name=device_name,
+                platform=platform,
+                unit=state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
             )
         )
     return HouseSnapshot(now=now, entities=tuple(entities), rain_expected_in=rain_in)
