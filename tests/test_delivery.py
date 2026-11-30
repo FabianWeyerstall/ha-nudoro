@@ -342,24 +342,23 @@ async def test_missing_phone_is_harmless(
     assert finding.delivered_to == ()
 
 
-async def test_numeric_sensors_wait_for_the_minute(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
-    """Sensor changes are picked up by the minute interval, doors at once."""
-    freezer.move_to(MIDDAY)
-    entry = await setup_nudoro(hass, shadow=True)
-    store = entry.runtime_data.store
-    hass.states.async_set(
-        "sensor.remote_battery",
-        "5",
-        {"device_class": "battery", "unit_of_measurement": "%"},
-    )
-    freezer.tick(timedelta(seconds=5))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert store.open_findings() == []
+async def test_which_changes_trigger_an_evaluation(hass: HomeAssistant) -> None:
+    """Contacts trigger at once; numeric sensors and attribute updates do not."""
+    from homeassistant.core import State
 
-    freezer.tick(timedelta(seconds=60))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert [f.detector for f in store.open_findings()] == ["battery_low"]
+    entry = await setup_nudoro(hass, shadow=True)
+    watched = entry.runtime_data._is_watched
+
+    def change(entity_id: str, old: str | None, new: str) -> dict[str, Any]:
+        return {
+            "entity_id": entity_id,
+            "old_state": None if old is None else State(entity_id, old),
+            "new_state": State(entity_id, new),
+        }
+
+    assert watched(change(DOOR, "off", "on"))
+    assert watched(change(DOOR, None, "on"))
+    assert watched(change("switch.pool_pump", "off", "on"))
+    assert not watched(change(DOOR, "on", "on"))
+    assert not watched(change("sensor.house_power", "512", "530"))
+    assert not watched(change("light.kitchen", "off", "on"))
