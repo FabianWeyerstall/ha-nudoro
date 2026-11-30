@@ -15,6 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_DETECTORS, DOMAIN, PLATFORMS
 from .core.detectors import DETECTOR_IDS
+from .llm_api import async_register_llm_api
 from .panel import async_register_panel, async_unregister_panel
 from .runtime import NudoroConfigEntry, NudoroRuntime
 from .services import async_register_services
@@ -43,6 +44,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NudoroConfigEntry) -> bo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_register_websocket_commands(hass)
     await async_register_panel(hass)
+    entry.async_on_unload(async_register_llm_api(hass))
     return True
 
 

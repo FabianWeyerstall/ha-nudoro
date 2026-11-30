@@ -23,5 +23,7 @@ async def async_get_config_entry_diagnostics(
         "last_run": None if runtime.last_run is None else runtime.last_run.isoformat(),
         "rain_expected_in_minutes": None if rain is None else rain.total_seconds() / 60,
         "shadow_summary": shadow_summary(runtime.store, dt_util.utcnow()),
+        "baseline": runtime.baseline.status(),
+        "delivery": runtime.delivery_status(),
         "store": runtime.store.to_dict(),
     }

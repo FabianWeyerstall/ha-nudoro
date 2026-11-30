@@ -115,6 +115,11 @@ integration's options.
 - **Actions** `nudoro.get_findings` (returns the open findings),
   `nudoro.feedback`, `nudoro.acknowledge`, `nudoro.snooze` and
   `nudoro.send_digest`.
+- **Assist and AI agents**: Nudoro registers an LLM API named *Nudoro*.
+  Select it in your conversation agent (or in the Model Context Protocol
+  Server integration for external agents) and ask "Anything notable?". The
+  tools only read findings and record answers (helpful, annoying, seen,
+  later); they can never switch a device.
 - **Diagnostics** with all stored findings, under the integration's menu.
 
 ## Development
@@ -182,6 +187,11 @@ In den Optionen stellst du Tagesbrief, Ruhezeit und Unterbrechungen pro Tag
 ein. Sofort-Hinweise kommen als Push mit *Abhaken*, *Später*, *Nervt* und
 *Hilfreich*, alles andere im Tagesbrief. Kritische Befunde kommen immer durch.
 Ist die Situation vorbei, verschwindet der Push vom Handy.
+
+**Assist und KI:** Nudoro meldet sich als LLM-API „Nudoro“ an. Im
+Sprachassistenten oder im MCP-Server ausgewählt, beantwortet sie „Gibt es
+was?“. Die Werkzeuge lesen nur Befunde und nehmen Antworten entgegen; schalten
+können sie nichts.
 
 ## License
 
