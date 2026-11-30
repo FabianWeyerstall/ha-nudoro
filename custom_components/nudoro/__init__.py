@@ -26,6 +26,8 @@ _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
+NEW_IN_0_4 = ("baseline", "appliance_done", "expected_run_missing")
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the actions, which work as soon as an entry is loaded."""
@@ -58,13 +60,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: NudoroConfigEntry) -> 
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
-        # Version 0.4 brings the baseline detector; switch it on for
-        # existing setups too, like a fresh install would.
+        # Version 0.4 brings new detectors; switch them on for existing
+        # setups too, like a fresh install would.
         options = dict(entry.options)
         detectors = list(options.get(CONF_DETECTORS, DETECTOR_IDS))
-        if "baseline" not in detectors:
-            detectors.append("baseline")
+        detectors += [d for d in NEW_IN_0_4 if d not in detectors]
         options[CONF_DETECTORS] = detectors
         hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
-        _LOGGER.info("Nudoro settings migrated: baseline detector switched on")
+        _LOGGER.info("Nudoro settings migrated: new detectors switched on")
     return True

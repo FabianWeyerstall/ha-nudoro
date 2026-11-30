@@ -70,6 +70,8 @@ How findings reach people:
 | Battery low | A replaceable battery below 15 %, or a low-battery flag, one finding per device | Device health |
 | Not reporting | A contact, leak, smoke, gas, temperature or humidity sensor, cover or lock unavailable for 6 h | Device health |
 | Far from normal | A consumption sensor three hours in a row, or a whole day, far off its usual values for that weekday type and hour | Energy / household |
+| Appliance done | A washing machine, dryer or dishwasher has finished (power sensor with such a name, or the label `nudoro_appliance`) | Household |
+| Daily run missing | A switch or sensor labelled `nudoro_daily_run` (pool pump, circulation pump) stayed off for 26 h | Household |
 
 **Normal values** come from Home Assistant's long-term statistics, which the
 recorder keeps for every sensor with a state class. Nudoro builds a profile
@@ -157,8 +159,10 @@ Knöpfen zum Bewerten (hilfreich/nervt), Abhaken und auf später Verschieben,
 dazu das Protokoll der letzten 7 Tage und den Stand jedes Detektors.
 
 Detektoren: Fenster offen bei Regen, zu lange offen, niemand zu Hause und etwas
-offen, Batterie schwach, Gerät meldet sich seit Stunden nicht und Abweichung
-vom Normalwert. Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
+offen, Batterie schwach, Gerät meldet sich seit Stunden nicht, Abweichung vom
+Normalwert, Gerät fertig (Waschmaschine, Trockner, Spülmaschine über den
+Leistungssensor oder das Label `nudoro_appliance`) und täglicher Lauf blieb aus
+(Label `nudoro_daily_run`, etwa an der Poolpumpe). Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
 Die Sensoren „Offene Befunde“ und „Schattenprotokoll“ zeigen, was Nudoro
 gemeldet hätte.
 

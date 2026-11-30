@@ -24,7 +24,16 @@ from ..core.weather import rain_expected_in
 _LOGGER = logging.getLogger(__name__)
 
 # Domains whose entities can matter to a detector.
-WATCHED_DOMAINS: Final = ("binary_sensor", "sensor", "cover", "person", "lock")
+WATCHED_DOMAINS: Final = (
+    "binary_sensor",
+    "sensor",
+    "cover",
+    "person",
+    "lock",
+    "switch",
+    "input_boolean",
+    "fan",
+)
 # In these domains only entities with a device class are useful.
 _NEEDS_DEVICE_CLASS: Final = frozenset({"binary_sensor", "sensor", "cover"})
 

@@ -180,6 +180,8 @@ const DETECTORS = {
       "Far from normal",
       "Consumption and labelled sensors: 3 h in a row or a whole day far off their usual values",
     ],
+    appliance_done: ["Appliance done", "Washing machine, dryer or dishwasher finished (power sensor)"],
+    expected_run_missing: ["Daily run missing", "Entities labelled nudoro_daily_run that stayed off for 26 h"],
   },
   de: {
     window_rain: ["Fenster und Regen", "Fenster offen, Regen im Anmarsch"],
@@ -191,6 +193,8 @@ const DETECTORS = {
       "Abweichung vom Normalwert",
       "Verbrauch und markierte Sensoren: 3 h am Stück oder ein ganzer Tag weit weg vom Üblichen",
     ],
+    appliance_done: ["Gerät fertig", "Waschmaschine, Trockner oder Spülmaschine ist durch (Leistungssensor)"],
+    expected_run_missing: ["Täglicher Lauf blieb aus", "Mit nudoro_daily_run markiert und seit 26 h aus"],
   },
 };
 
@@ -219,6 +223,8 @@ const REASONS = {
       `${d.entity}: yesterday well above normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     baseline_day_low: (d) =>
       `${d.entity}: yesterday well below normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    appliance_done: (d) => `${d.entity} is done`,
+    expected_run_missing: (d) => `${d.entity} has not run for ${d.hours} h, it should daily`,
   },
   de: {
     window_rain: (d) => `Regen in etwa ${d.minutes} min und ${d.entity} ist offen`,
@@ -237,6 +243,8 @@ const REASONS = {
       `${d.entity}: gestern deutlich über normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     baseline_day_low: (d) =>
       `${d.entity}: gestern deutlich unter normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    appliance_done: (d) => `${d.entity} ist fertig`,
+    expected_run_missing: (d) => `${d.entity} lief seit ${d.hours} h nicht, sollte täglich`,
   },
 };
 
