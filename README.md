@@ -5,8 +5,9 @@
 your home right now, tells the right person at the right moment, explains
 why, and learns from your feedback.
 
-> **Status: early development.** This version sets up the integration and the
-> decision core. It does not notify anyone yet.
+> **Status: early development.** Nudoro watches your home and records what it
+> would tell you (shadow mode). It does not notify anyone yet: delivery comes
+> in a later version.
 
 ## Principles
 
@@ -28,8 +29,36 @@ why, and learns from your feedback.
 2. Install **Nudoro** and restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → Nudoro**.
 
-Nudoro starts in shadow mode. You can switch it off in the integration's
-options once later versions deliver findings.
+Nudoro starts in shadow mode. Pick a weather entity with an hourly forecast
+during setup if you want warnings about open windows before rain.
+
+## What Nudoro watches
+
+| Detector | Finds | Category |
+| --- | --- | --- |
+| Window and rain | An open window while rain is expected within the hour | Weather and building |
+| Open too long | A window (2 h), door (15 min) or garage door/gate (15 min) left open | Security / weather and building |
+| Nobody home | Everybody away while a window, door or garage door is open | Security |
+| Battery low | A battery sensor below 15 %, or a low-battery flag | Device health |
+| Not reporting | A contact, leak, smoke, gas, temperature or humidity sensor, cover or lock unavailable for 6 h | Device health |
+
+Windows, doors and garage doors are binary sensors with the device class
+`window`, `door` or `garage_door`, or covers with the device class `window`,
+`door`, `garage` or `gate`. Put the label **`nudoro_ignore`** on any entity or
+device Nudoro should never look at. Detectors can be switched off in the
+integration's options.
+
+## What you get
+
+- **Sensor "Open findings"**: how many situations are open right now, with the
+  list (reason, score, delivery tier) as attribute.
+- **Sensor "Shadow log"**: how many findings shadow mode recorded in the last
+  seven days, counted by tier and detector, with the latest entries. Use it to
+  see whether Nudoro would have been helpful or annoying before switching
+  shadow mode off.
+- **Event `nudoro_finding`** on the event bus for every new finding, for your
+  own automations.
+- **Diagnostics** with all stored findings, under the integration's menu.
 
 ## Development
 
@@ -50,8 +79,9 @@ Home Assistant. A test enforces this.
 erkennt, was im Haus gerade wichtig ist, sagt es der richtigen Person zum
 richtigen Zeitpunkt, begründet es und lernt aus Rückmeldungen.
 
-> **Stand: frühe Entwicklung.** Diese Version richtet die Integration und den
-> Entscheidungskern ein. Sie benachrichtigt noch niemanden.
+> **Stand: frühe Entwicklung.** Nudoro beobachtet das Haus und protokolliert,
+> was es dir sagen würde (Schattenmodus). Benachrichtigungen kommen in einer
+> späteren Version.
 
 Grundsätze: funktioniert ohne KI, lieber schweigen als nerven, jeder Hinweis
 mit Begründung, eingebaute Sicherheit (Schlösser, Alarm, Sirenen, Ventile,
@@ -60,6 +90,11 @@ geschaltet und nur in der App bestätigt, nie per Sprache), lokal zuerst.
 
 Installation über HACS als benutzerdefiniertes Repository vom Typ
 *Integration*, danach unter **Einstellungen → Geräte & Dienste** hinzufügen.
+
+Detektoren: Fenster offen bei Regen, zu lange offen, niemand zu Hause und etwas
+offen, Batterie schwach, Gerät meldet sich seit Stunden nicht. Das Label
+`nudoro_ignore` blendet Entitäten oder Geräte aus. Die Sensoren „Offene Befunde“
+und „Schattenprotokoll“ zeigen, was Nudoro gemeldet hätte.
 
 ## License
 

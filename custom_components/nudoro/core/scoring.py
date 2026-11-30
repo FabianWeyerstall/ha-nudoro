@@ -8,11 +8,21 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
 
-from .models import Category, Finding, Severity
+from .models import Category, DeliveryTier, Finding, Severity
+
+__all__ = [
+    "DEFAULT_THRESHOLDS",
+    "DEFAULT_WEIGHTS",
+    "DeliveryTier",
+    "ScoringContext",
+    "ScoringWeights",
+    "TierThresholds",
+    "score_finding",
+    "tier_for",
+]
 
 DEFAULT_CATEGORY_WEIGHTS: Final[Mapping[Category, float]] = MappingProxyType(
     {
@@ -24,16 +34,6 @@ DEFAULT_CATEGORY_WEIGHTS: Final[Mapping[Category, float]] = MappingProxyType(
         Category.COMFORT: 0.3,
     }
 )
-
-
-class DeliveryTier(StrEnum):
-    """How a finding reaches people, decided by its score."""
-
-    IMMEDIATE = "immediate"
-    NEXT_MOMENT = "next_moment"
-    DIGEST = "digest"
-    PULL_ONLY = "pull_only"
-    DISCARD = "discard"
 
 
 @dataclass(frozen=True)
