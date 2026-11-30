@@ -1,0 +1,345 @@
+"""Tests for normal values and the baseline detector."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from custom_components.nudoro.core.baseline import (
+    BASELINE_LABEL,
+    Aggregation,
+    BaselineReading,
+    HourValue,
+    Profile,
+    baseline_aggregation,
+    build_profile,
+    daily_deviation,
+    hourly_deviation,
+    spread_of,
+)
+from custom_components.nudoro.core.detectors.baseline import BaselineDetector
+from custom_components.nudoro.core.engine import Engine
+from custom_components.nudoro.core.models import Category, DeliveryTier
+from custom_components.nudoro.core.snapshot import (
+    IGNORE_LABEL,
+    EntitySnapshot,
+    HouseSnapshot,
+)
+from custom_components.nudoro.core.store import FindingStore
+
+BERLIN = ZoneInfo("Europe/Berlin")
+# Tuesday 2 Dec 2026, 14:30 in Berlin.
+NOW = datetime(2026, 12, 2, 13, 30, tzinfo=UTC)
+
+
+def hours(start: datetime, values: list[float]) -> list[HourValue]:
+    """Return consecutive hours starting at ``start``."""
+    return [
+        HourValue(start=start + timedelta(hours=index), value=value)
+        for index, value in enumerate(values)
+    ]
+
+
+def freezer_history(days: int = 56, watts: float = 100.0) -> list[HourValue]:
+    """A freezer drawing about ``watts`` W, up to 5 % noisy, every hour."""
+    end = datetime(2026, 12, 1, 0, 0, tzinfo=BERLIN).astimezone(UTC)
+    start = end - timedelta(days=days)
+    noise = [0, 3, -2, 5, -4, 1, -1, 2]
+    return [
+        HourValue(
+            start=start + timedelta(hours=index),
+            value=watts * (1 + noise[index % len(noise)] / 100),
+        )
+        for index in range(days * 24)
+    ]
+
+
+def recent(values: list[float], end: datetime = NOW) -> tuple[HourValue, ...]:
+    """Completed hours ending just before ``end`` (the current hour)."""
+    last_start = end.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
+    first = last_start - timedelta(hours=len(values) - 1)
+    return tuple(hours(first, values))
+
+
+def reading(
+    history: list[HourValue],
+    last_hours: tuple[HourValue, ...],
+    *,
+    unit: str = "W",
+    aggregation: Aggregation = Aggregation.MEAN,
+    entity_id: str = "sensor.freezer_power",
+) -> BaselineReading:
+    """Build a reading the detector sees."""
+    return BaselineReading(
+        entity_id=entity_id,
+        aggregation=aggregation,
+        unit=unit,
+        profile=build_profile(history, BERLIN, unit, aggregation),
+        recent=last_hours,
+    )
+
+
+def house(*readings: BaselineReading, entities=()) -> HouseSnapshot:
+    """A home that only has baselines."""
+    return HouseSnapshot(
+        now=NOW,
+        entities=tuple(entities),
+        baselines={r.entity_id: r for r in readings},
+        timezone=BERLIN,
+    )
+
+
+class TestSpread:
+    def test_median_and_robust_sigma(self) -> None:
+        spread = spread_of([10, 11, 9, 10, 10, 100], floor=0)
+        assert spread is not None
+        assert spread.median == 10
+        # One wild value barely moves the spread.
+        assert spread.sigma < 2
+
+    def test_floors(self) -> None:
+        spread = spread_of([50, 50, 50, 50], floor=0)
+        assert spread is not None
+        # Never smaller than 10 % of the median.
+        assert spread.sigma == pytest.approx(5)
+        assert spread_of([1, 1, 1], floor=15).sigma == 15
+
+    def test_empty(self) -> None:
+        assert spread_of([], floor=1) is None
+
+
+class TestProfile:
+    def test_slots_by_day_type_and_local_hour(self) -> None:
+        profile = build_profile(freezer_history(), BERLIN, "W", Aggregation.MEAN)
+        assert profile.ready
+        assert (False, 14) in profile.hourly
+        assert (True, 3) in profile.hourly
+        assert profile.hourly[(False, 14)].median == pytest.approx(100, abs=5)
+        assert profile.daily[False].median == pytest.approx(100.5, abs=1)
+
+    def test_learning_phase(self) -> None:
+        profile = build_profile(freezer_history(days=5), BERLIN, "W", Aggregation.MEAN)
+        assert not profile.ready
+        assert not Profile().ready
+
+    def test_meters_sum_per_day(self) -> None:
+        values = freezer_history(days=14, watts=0.06)  # kWh per hour
+        profile = build_profile(values, BERLIN, "kWh", Aggregation.CHANGE)
+        assert profile.daily[False].median == pytest.approx(1.447, abs=0.05)
+
+
+class TestDeviation:
+    def test_three_hours_high(self) -> None:
+        item = reading(freezer_history(), recent([180, 190, 200]))
+        deviation = hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4)
+        assert deviation is not None
+        assert deviation.direction == 1
+        assert deviation.hours == 3
+        assert deviation.value == pytest.approx(190)
+        assert deviation.expected == pytest.approx(100, abs=5)
+
+    def test_low(self) -> None:
+        item = reading(freezer_history(), recent([0, 0, 0]))
+        deviation = hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4)
+        assert deviation is not None
+        assert deviation.direction == -1
+
+    def test_one_normal_hour_breaks_it(self) -> None:
+        item = reading(freezer_history(), recent([180, 100, 200]))
+        assert hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4) is None
+
+    def test_mixed_directions_do_not_count(self) -> None:
+        item = reading(freezer_history(), recent([180, 0, 200]))
+        assert hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4) is None
+
+    def test_small_absolute_change_does_not_count(self) -> None:
+        # A lamp: 2 W normally, 6 W now. Many spreads, but not worth a word.
+        history = freezer_history(watts=2.0)
+        history = [HourValue(h.start, 2.0) for h in history]
+        item = reading(history, recent([6, 6, 6]))
+        assert hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4) is None
+
+    def test_stale_or_gappy_data(self) -> None:
+        stale = reading(
+            freezer_history(), recent([180, 190, 200], NOW - timedelta(hours=5))
+        )
+        assert hourly_deviation(stale, NOW, BERLIN, hours=3, threshold=4) is None
+        last = recent([180, 190, 200])
+        gappy = reading(
+            freezer_history(),
+            (last[0], last[2]),
+        )
+        assert hourly_deviation(gappy, NOW, BERLIN, hours=2, threshold=4) is None
+
+    def test_not_while_learning(self) -> None:
+        item = reading(freezer_history(days=5), recent([180, 190, 200]))
+        assert hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4) is None
+
+    def test_yesterday_as_a_whole(self) -> None:
+        values = freezer_history(days=56, watts=0.06)
+        yesterday_start = datetime(2026, 12, 1, 0, 0, tzinfo=BERLIN).astimezone(UTC)
+        item = reading(
+            values,
+            tuple(hours(yesterday_start, [0.12] * 24)),
+            unit="kWh",
+            aggregation=Aggregation.CHANGE,
+        )
+        deviation = daily_deviation(item, NOW, BERLIN, threshold=3.5)
+        assert deviation is not None
+        assert deviation.direction == 1
+        assert deviation.value == pytest.approx(2.88)
+        assert deviation.expected == pytest.approx(1.447, abs=0.05)
+
+    def test_normal_yesterday(self) -> None:
+        values = freezer_history(days=56, watts=0.06)
+        yesterday_start = datetime(2026, 12, 1, 0, 0, tzinfo=BERLIN).astimezone(UTC)
+        item = reading(
+            values,
+            tuple(hours(yesterday_start, [0.061] * 24)),
+            unit="kWh",
+            aggregation=Aggregation.CHANGE,
+        )
+        assert daily_deviation(item, NOW, BERLIN, threshold=3.5) is None
+
+
+class TestSelection:
+    @staticmethod
+    def sensor(
+        entity_id: str,
+        *,
+        device_class: str | None = "power",
+        state_class: str | None = "measurement",
+        name: str = "",
+        labels: frozenset[str] = frozenset(),
+        device_id: str | None = None,
+    ) -> EntitySnapshot:
+        return EntitySnapshot(
+            entity_id=entity_id,
+            state="10",
+            last_changed=NOW,
+            name=name,
+            device_class=device_class,
+            state_class=state_class,
+            labels=labels,
+            device_id=device_id,
+        )
+
+    def test_consumption_is_watched(self) -> None:
+        snap = HouseSnapshot(now=NOW)
+        assert (
+            baseline_aggregation(self.sensor("sensor.freezer_power"), snap)
+            is Aggregation.MEAN
+        )
+        energy = self.sensor(
+            "sensor.freezer_energy",
+            device_class="energy",
+            state_class="total_increasing",
+        )
+        assert baseline_aggregation(energy, snap) is Aggregation.CHANGE
+
+    @pytest.mark.parametrize(
+        ("entity_id", "name"),
+        [
+            ("sensor.pv_power", "PV Leistung"),
+            ("sensor.solar_production", ""),
+            ("sensor.einspeisung", "Netzeinspeisung"),
+            ("sensor.batteriespeicher_leistung", ""),
+            ("sensor.grid_power", ""),
+            ("sensor.wallbox_power", ""),
+        ],
+    )
+    def test_generation_and_storage_are_left_out(
+        self, entity_id: str, name: str
+    ) -> None:
+        snap = HouseSnapshot(now=NOW)
+        assert baseline_aggregation(self.sensor(entity_id, name=name), snap) is None
+
+    def test_storage_device_is_left_out(self) -> None:
+        power = self.sensor("sensor.unit_power", device_id="dev1")
+        storage = self.sensor(
+            "sensor.unit_stored", device_class="energy_storage", device_id="dev1"
+        )
+        snap = HouseSnapshot(now=NOW, entities=(power, storage))
+        assert baseline_aggregation(power, snap) is None
+
+    def test_label_opts_in_and_out(self) -> None:
+        snap = HouseSnapshot(now=NOW)
+        temperature = self.sensor("sensor.freezer_temp", device_class="temperature")
+        assert baseline_aggregation(temperature, snap) is None
+        labelled = self.sensor(
+            "sensor.freezer_temp",
+            device_class="temperature",
+            labels=frozenset({BASELINE_LABEL}),
+        )
+        assert baseline_aggregation(labelled, snap) is Aggregation.MEAN
+        # The label also brings back a sensor the name heuristics left out.
+        pv = self.sensor("sensor.pv_power", labels=frozenset({BASELINE_LABEL}))
+        assert baseline_aggregation(pv, snap) is Aggregation.MEAN
+        ignored = self.sensor("sensor.fridge_power", labels=frozenset({IGNORE_LABEL}))
+        assert baseline_aggregation(ignored, snap) is None
+
+    def test_needs_statistics(self) -> None:
+        snap = HouseSnapshot(now=NOW)
+        assert (
+            baseline_aggregation(self.sensor("sensor.x", state_class=None), snap)
+            is None
+        )
+        binary = EntitySnapshot("binary_sensor.x", "on", NOW, state_class="measurement")
+        assert baseline_aggregation(binary, snap) is None
+
+
+class TestDetector:
+    def test_reports_and_closes_with_hysteresis(self) -> None:
+        entity = EntitySnapshot(
+            "sensor.freezer_power",
+            "190",
+            NOW,
+            name="Freezer",
+            device_class="power",
+            area="Basement",
+        )
+        detector = BaselineDetector()
+        high = reading(freezer_history(), recent([180, 190, 200]))
+        findings = detector.evaluate(house(high, entities=[entity]), frozenset())
+        assert len(findings) == 1
+        finding = findings[0]
+        assert finding.key == "baseline:sensor.freezer_power"
+        assert finding.reason_key == "baseline_high"
+        assert finding.category is Category.ENERGY
+        assert finding.areas == ("Basement",)
+        assert finding.reason_data["entity"] == "Freezer"
+        assert finding.reason_data["unit"] == "W"
+        assert finding.reason.startswith("Freezer: 3 h well above normal (190")
+
+        # Weaker, but still off: stays open only because it already is.
+        weaker = reading(freezer_history(), recent([152, 152, 152]))
+        assert detector.evaluate(house(weaker), frozenset()) == []
+        assert len(detector.evaluate(house(weaker), frozenset({finding.key}))) == 1
+
+    def test_caps_the_number_of_findings(self) -> None:
+        detector = BaselineDetector(max_findings=2)
+        readings = [
+            reading(
+                freezer_history(),
+                recent([170 + i * 50] * 3),
+                entity_id=f"sensor.p{i}",
+            )
+            for i in range(4)
+        ]
+        findings = detector.evaluate(house(*readings), frozenset())
+        assert [f.entity_ids[0] for f in findings] == ["sensor.p3", "sensor.p2"]
+        # An open one stays even when stronger ones arrive.
+        kept = detector.evaluate(house(*readings), frozenset({"baseline:sensor.p0"}))
+        assert {f.entity_ids[0] for f in kept} == {
+            "sensor.p3",
+            "sensor.p2",
+            "sensor.p0",
+        }
+
+    def test_engine_tiers(self) -> None:
+        engine = Engine(FindingStore(), shadow_mode=False)
+        high = reading(freezer_history(), recent([180, 190, 200]))
+        result = engine.run(house(high), [BaselineDetector()])
+        assert result.new[0].tier is DeliveryTier.DIGEST
