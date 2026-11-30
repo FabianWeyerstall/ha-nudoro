@@ -78,6 +78,13 @@ class FindingStore:
                 return finding
         return None
 
+    def find_by_token(self, token: str) -> Finding | None:
+        """Return the finding with this notification token, if any."""
+        for finding in reversed(self._findings):
+            if finding.token == token:
+                return finding
+        return None
+
     def _require(self, uid: str) -> Finding:
         if (finding := self.find(uid)) is None:
             raise KeyError(uid)
@@ -196,6 +203,9 @@ def finding_to_dict(finding: Finding) -> dict[str, Any]:
         "feedback_at": _iso(finding.feedback_at),
         "acknowledged_at": _iso(finding.acknowledged_at),
         "snoozed_until": _iso(finding.snoozed_until),
+        "delivered_to": list(finding.delivered_to),
+        "delivered_at": _iso(finding.delivered_at),
+        "digested_to": list(finding.digested_to),
         "detected_at": finding.detected_at.isoformat(),
         "history": [[at.isoformat(), status.value] for at, status in finding.history],
     }
@@ -235,6 +245,9 @@ def finding_from_dict(data: Mapping[str, Any]) -> Finding:
         feedback_at=_parse(data.get("feedback_at")),
         acknowledged_at=_parse(data.get("acknowledged_at")),
         snoozed_until=_parse(data.get("snoozed_until")),
+        delivered_to=tuple(data.get("delivered_to", ())),
+        delivered_at=_parse(data.get("delivered_at")),
+        digested_to=tuple(data.get("digested_to", ())),
         detected_at=datetime.fromisoformat(data["detected_at"]),
         history=[
             (datetime.fromisoformat(at), FindingStatus(status))

@@ -1,8 +1,8 @@
-"""The running Nudoro instance: evaluates the home and keeps the findings."""
+"""The running Nudoro instance: evaluates the home, keeps and delivers findings."""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 import logging
 from typing import Any
 
@@ -17,29 +17,61 @@ from homeassistant.core import (
 )
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_time_change,
+    async_track_time_interval,
+)
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .adapters.channels import PushChannel, parse_action
 from .adapters.signals import WATCHED_DOMAINS, async_rain_expected_in, build_snapshot
+from .adapters.statistics import BaselineSource
 from .const import (
+    BASELINE_PROFILE_HOUR,
+    BASELINE_PROFILE_MINUTE,
+    BASELINE_RECENT_MINUTE,
+    BASELINE_STARTUP_DELAY,
+    CONF_ADMIN,
+    CONF_CATEGORIES,
+    CONF_DAILY_BUDGET,
     CONF_DETECTORS,
+    CONF_DIGEST_TIME,
+    CONF_NOTIFY_SERVICE,
+    CONF_PERSON,
+    CONF_QUIET_END,
+    CONF_QUIET_START,
     CONF_SHADOW_MODE,
     CONF_WEATHER_ENTITY,
     DEFAULT_SHADOW_MODE,
     EVALUATION_INTERVAL,
     EVENT_FINDING,
+    EVENT_NOTIFICATION_ACTION,
+    LATER_DELAY,
     SAVE_DELAY,
     STATE_CHANGE_COOLDOWN,
     STORAGE_KEY,
     STORAGE_VERSION,
+    SUBENTRY_RECIPIENT,
     WEATHER_REFRESH_INTERVAL,
     signal_updated,
 )
+from .core.delivery import (
+    DEFAULT_DAILY_BUDGET,
+    DEFAULT_DIGEST_TIME,
+    DEFAULT_QUIET_END,
+    DEFAULT_QUIET_START,
+    DeliveryRules,
+    Recipient,
+    digest_for,
+    due_pushes,
+)
 from .core.detectors import DETECTOR_IDS, Detector, build_detectors
 from .core.engine import Engine
-from .core.models import Finding
+from .core.lifecycle import can_transition, transition
+from .core.models import Category, FeedbackKind, Finding, FindingStatus
 from .core.policy import SafetyPolicy
 from .core.store import FindingStore
 
@@ -50,6 +82,27 @@ _WATCHED_PREFIXES = tuple(f"{domain}." for domain in WATCHED_DOMAINS)
 type NudoroConfigEntry = ConfigEntry[NudoroRuntime]
 
 
+def _parse_time(value: Any, default: time) -> time:
+    if isinstance(value, time):
+        return value
+    if isinstance(value, str):
+        try:
+            return time.fromisoformat(value)
+        except ValueError:
+            pass
+    return default
+
+
+def rules_from_options(options: dict[str, Any]) -> DeliveryRules:
+    """Read the delivery settings from the entry's options."""
+    return DeliveryRules(
+        quiet_start=_parse_time(options.get(CONF_QUIET_START), DEFAULT_QUIET_START),
+        quiet_end=_parse_time(options.get(CONF_QUIET_END), DEFAULT_QUIET_END),
+        digest_time=_parse_time(options.get(CONF_DIGEST_TIME), DEFAULT_DIGEST_TIME),
+        daily_budget=int(options.get(CONF_DAILY_BUDGET, DEFAULT_DAILY_BUDGET)),
+    )
+
+
 class NudoroRuntime:
     """Everything that lives while the config entry is loaded."""
 
@@ -57,18 +110,23 @@ class NudoroRuntime:
         """Set up the runtime from the entry's options. Nothing runs yet."""
         self.hass = hass
         self.entry = entry
-        options = entry.options
+        options = dict(entry.options)
         self.shadow_mode: bool = options.get(CONF_SHADOW_MODE, DEFAULT_SHADOW_MODE)
         self.weather_entity: str | None = options.get(CONF_WEATHER_ENTITY)
         self.detectors: list[Detector] = build_detectors(
             options.get(CONF_DETECTORS, DETECTOR_IDS)
         )
+        self.rules = rules_from_options(options)
         self.policy = SafetyPolicy()
         self.store = FindingStore()
         self.engine = Engine(self.store, shadow_mode=self.shadow_mode)
+        self.baseline = BaselineSource(hass)
+        self.channel = PushChannel(hass)
         self.last_run: datetime | None = None
+        self.last_digest: datetime | None = None
         self.rain_expected_in: timedelta | None = None
         self._weather_checked_at: datetime | None = None
+        self._sent: dict[str, tuple[date, int]] = {}
         self._storage: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._debouncer = Debouncer(
             hass,
@@ -84,54 +142,271 @@ class NudoroRuntime:
         """Return the dispatcher signal for this entry."""
         return signal_updated(self.entry.entry_id)
 
+    @property
+    def baseline_enabled(self) -> bool:
+        """Return whether the baseline detector is switched on."""
+        return any(detector.id == "baseline" for detector in self.detectors)
+
+    @property
+    def recipients(self) -> list[Recipient]:
+        """Return the recipients, read fresh from the entry's subentries."""
+        recipients: list[Recipient] = []
+        for subentry in self.entry.subentries.values():
+            if subentry.subentry_type != SUBENTRY_RECIPIENT:
+                continue
+            data = subentry.data
+            service = data.get(CONF_NOTIFY_SERVICE)
+            if not service:
+                continue
+            categories = frozenset(
+                Category(value)
+                for value in data.get(CONF_CATEGORIES, [])
+                if value in Category._value2member_map_
+            )
+            recipients.append(
+                Recipient(
+                    id=subentry.subentry_id,
+                    name=subentry.title,
+                    notify_service=service,
+                    admin=bool(data.get(CONF_ADMIN, False)),
+                    categories=categories,
+                    person_entity=data.get(CONF_PERSON) or None,
+                )
+            )
+        return recipients
+
     async def async_start(self) -> None:
         """Load stored findings and start watching the home."""
         if (data := await self._storage.async_load()) is not None:
             self.store = FindingStore.from_dict(data)
             self.engine.store = self.store
-        self._unsubscribers.append(
+            self._restore_sent(data.get("sent", {}))
+        hass = self.hass
+        self._unsubscribers += [
             async_track_time_interval(
-                self.hass,
+                hass,
                 self._async_interval,
                 EVALUATION_INTERVAL,
                 name="Nudoro evaluation",
-            )
-        )
-        self._unsubscribers.append(
-            self.hass.bus.async_listen(
+            ),
+            hass.bus.async_listen(
                 EVENT_STATE_CHANGED,
                 self._handle_state_changed,
                 event_filter=self._is_watched,
-            )
-        )
-        self._unsubscribers.append(async_at_started(self.hass, self._async_started))
+            ),
+            hass.bus.async_listen(
+                EVENT_NOTIFICATION_ACTION, self._async_handle_notification_action
+            ),
+            async_track_time_change(
+                hass,
+                self._async_digest_time,
+                hour=self.rules.digest_time.hour,
+                minute=self.rules.digest_time.minute,
+                second=0,
+            ),
+            async_at_started(hass, self._async_started),
+        ]
+        if self.baseline_enabled:
+            self._unsubscribers += [
+                async_track_time_change(
+                    hass,
+                    self._async_baseline_recent,
+                    minute=BASELINE_RECENT_MINUTE,
+                    second=0,
+                ),
+                async_track_time_change(
+                    hass,
+                    self._async_baseline_profiles,
+                    hour=BASELINE_PROFILE_HOUR,
+                    minute=BASELINE_PROFILE_MINUTE,
+                    second=0,
+                ),
+            ]
 
     async def async_stop(self) -> None:
         """Stop watching and save the findings right away."""
         while self._unsubscribers:
             self._unsubscribers.pop()()
         self._debouncer.async_shutdown()
-        await self._storage.async_save(self.store.to_dict())
+        await self._storage.async_save(self._data_to_store())
 
     async def async_evaluate(self) -> None:
-        """Take a snapshot of the home and run all enabled detectors."""
+        """Take a snapshot of the home, run all detectors and deliver."""
         now = dt_util.utcnow()
         await self._async_refresh_weather(now)
-        snapshot = build_snapshot(self.hass, now, self.rain_expected_in)
+        snapshot = build_snapshot(
+            self.hass,
+            now,
+            self.rain_expected_in,
+            self.baseline.readings if self.baseline_enabled else None,
+        )
         result = self.engine.run(snapshot, self.detectors)
         self.last_run = now
+        changed = result.changed
         if result.changed:
             self.store.prune(now)
-            self._storage.async_delay_save(self.store.to_dict, SAVE_DELAY)
             for finding in result.new:
                 self.hass.bus.async_fire(EVENT_FINDING, _event_data(finding))
+                async_dispatcher_send(self.hass, f"{self.signal}_new", finding)
+            for finding in result.closed:
+                await self.async_clear_notifications(finding)
+        if not self.shadow_mode:
+            changed = await self._async_push_due(now) or changed
+        if changed:
+            self._save_soon()
         async_dispatcher_send(self.hass, self.signal)
+
+    async def async_send_digest(self, now: datetime | None = None) -> int:
+        """Send each recipient their daily brief. Return how many were sent.
+
+        Recipients with nothing new get nothing. In shadow mode nothing is
+        sent at all.
+        """
+        now = now or dt_util.utcnow()
+        if self.shadow_mode:
+            return 0
+        sent = 0
+        findings = self.store.open_findings()
+        for recipient in self.recipients:
+            items = digest_for(findings, recipient, now=now)
+            if not items:
+                continue
+            if not await self.channel.async_digest(recipient, items):
+                continue
+            sent += 1
+            for finding in items:
+                finding.digested_to = (*finding.digested_to, recipient.id)
+                self._mark_delivered(finding, now)
+        self.last_digest = now
+        if sent:
+            self.async_store_changed()
+        return sent
 
     @callback
     def async_store_changed(self) -> None:
-        """Save soon and refresh sensors after a person changed a finding."""
-        self._storage.async_delay_save(self.store.to_dict, SAVE_DELAY)
+        """Save soon and refresh entities after a finding changed."""
+        self._save_soon()
         async_dispatcher_send(self.hass, self.signal)
+
+    async def async_answer(
+        self, finding: Finding, kind: str, now: datetime | None = None
+    ) -> None:
+        """Apply an answer from a button, the panel or an action."""
+        now = now or dt_util.utcnow()
+        if kind in ("HELPFUL", "ANNOYING"):
+            self.store.set_feedback(
+                finding.uid,
+                FeedbackKind.HELPFUL if kind == "HELPFUL" else FeedbackKind.ANNOYING,
+                now,
+            )
+        elif kind == "ACK":
+            self.store.acknowledge(finding.uid, now)
+            await self.async_clear_notifications(finding)
+        elif kind == "LATER":
+            self.store.snooze(finding.uid, now + LATER_DELAY)
+            await self.async_clear_notifications(finding)
+            # Remind again once the snooze ends.
+            finding.delivered_to = ()
+        self.async_store_changed()
+
+    def delivery_status(self) -> dict[str, Any]:
+        """Return a summary for the panel and diagnostics."""
+        today = dt_util.now().date()
+        return {
+            "shadow_mode": self.shadow_mode,
+            "recipients": [
+                {
+                    "id": recipient.id,
+                    "name": recipient.name,
+                    "notify_service": recipient.notify_service,
+                    "admin": recipient.admin,
+                    "categories": sorted(c.value for c in recipient.categories),
+                    "person": recipient.person_entity,
+                    "sent_today": self._sent_today(recipient.id, today),
+                }
+                for recipient in self.recipients
+            ],
+            "quiet_start": self.rules.quiet_start.isoformat("minutes"),
+            "quiet_end": self.rules.quiet_end.isoformat("minutes"),
+            "digest_time": self.rules.digest_time.isoformat("minutes"),
+            "daily_budget": self.rules.daily_budget,
+            "last_digest": None
+            if self.last_digest is None
+            else self.last_digest.isoformat(),
+        }
+
+    async def _async_push_due(self, now: datetime) -> bool:
+        recipients = self.recipients
+        if not recipients:
+            return False
+        local_now = dt_util.as_local(now)
+        today = local_now.date()
+        home = {
+            recipient.person_entity: (
+                (state := self.hass.states.get(recipient.person_entity)) is None
+                or state.state == "home"
+            )
+            for recipient in recipients
+            if recipient.person_entity
+        }
+        pushes = due_pushes(
+            self.store.open_findings(),
+            recipients,
+            self.rules,
+            now=now,
+            local_now=local_now,
+            home=home,
+            sent_today={r.id: self._sent_today(r.id, today) for r in recipients},
+        )
+        for push in pushes:
+            if not await self.channel.async_push(push.recipient, push.finding):
+                continue
+            push.finding.delivered_to = (*push.finding.delivered_to, push.recipient.id)
+            self._mark_delivered(push.finding, now)
+            self._sent[push.recipient.id] = (
+                today,
+                self._sent_today(push.recipient.id, today) + 1,
+            )
+        return bool(pushes)
+
+    def _mark_delivered(self, finding: Finding, now: datetime) -> None:
+        if finding.delivered_at is None:
+            finding.delivered_at = now
+        if can_transition(finding.status, FindingStatus.DELIVERED):
+            transition(finding, FindingStatus.DELIVERED, at=now)
+
+    async def async_clear_notifications(self, finding: Finding) -> None:
+        """Remove a finding's pushes from every phone it went to."""
+        if not finding.delivered_to:
+            return
+        by_id = {recipient.id: recipient for recipient in self.recipients}
+        for recipient_id in finding.delivered_to:
+            if (recipient := by_id.get(recipient_id)) is not None:
+                await self.channel.async_clear(recipient, finding)
+
+    def _sent_today(self, recipient_id: str, today: date) -> int:
+        day, count = self._sent.get(recipient_id, (today, 0))
+        return count if day == today else 0
+
+    def _restore_sent(self, data: Any) -> None:
+        if not isinstance(data, dict):
+            return
+        for recipient_id, value in data.items():
+            try:
+                self._sent[recipient_id] = (date.fromisoformat(value[0]), int(value[1]))
+            except (TypeError, ValueError, IndexError):
+                continue
+
+    def _data_to_store(self) -> dict[str, Any]:
+        data = self.store.to_dict()
+        data["sent"] = {
+            recipient_id: [day.isoformat(), count]
+            for recipient_id, (day, count) in self._sent.items()
+        }
+        return data
+
+    def _save_soon(self) -> None:
+        self._storage.async_delay_save(self._data_to_store, SAVE_DELAY)
 
     async def _async_refresh_weather(self, now: datetime) -> None:
         if self.weather_entity is None:
@@ -149,9 +424,40 @@ class NudoroRuntime:
 
     async def _async_started(self, _hass: HomeAssistant) -> None:
         await self.async_evaluate()
+        if self.baseline_enabled:
+            self._unsubscribers.append(
+                async_call_later(
+                    self.hass,
+                    BASELINE_STARTUP_DELAY,
+                    self._async_baseline_profiles,
+                )
+            )
+
+    async def _async_baseline_profiles(self, _now: datetime) -> None:
+        now = dt_util.utcnow()
+        snapshot = build_snapshot(self.hass, now, None)
+        await self.baseline.async_refresh_profiles(snapshot, now)
+        await self.async_evaluate()
+
+    async def _async_baseline_recent(self, _now: datetime) -> None:
+        await self.baseline.async_refresh_recent(dt_util.utcnow())
+        await self.async_evaluate()
+
+    async def _async_digest_time(self, _now: datetime) -> None:
+        await self.async_send_digest()
 
     async def _async_interval(self, _now: datetime) -> None:
         await self.async_evaluate()
+
+    async def _async_handle_notification_action(self, event: Event) -> None:
+        parsed = parse_action(event.data.get("action"))
+        if parsed is None:
+            return
+        kind, token = parsed
+        if (finding := self.store.find_by_token(token)) is None:
+            _LOGGER.debug("Button %s for an unknown finding", kind)
+            return
+        await self.async_answer(finding, kind)
 
     @callback
     def _is_watched(self, event_data: EventStateChangedData) -> bool:
@@ -164,6 +470,7 @@ class NudoroRuntime:
 
 def _event_data(finding: Finding) -> dict[str, Any]:
     return {
+        "finding_id": finding.uid,
         "key": finding.key,
         "detector": finding.detector,
         "category": finding.category.value,

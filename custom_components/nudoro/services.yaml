@@ -1,0 +1,42 @@
+feedback:
+  fields:
+    finding_id:
+      required: true
+      selector:
+        text:
+    feedback:
+      required: true
+      selector:
+        select:
+          translation_key: feedback
+          options:
+            - helpful
+            - annoying
+            - none
+acknowledge:
+  fields:
+    finding_id:
+      required: true
+      selector:
+        text:
+snooze:
+  fields:
+    finding_id:
+      required: true
+      selector:
+        text:
+    minutes:
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 10080
+          unit_of_measurement: min
+          mode: box
+get_findings:
+  fields:
+    include_hidden:
+      default: false
+      selector:
+        boolean:
+send_digest:

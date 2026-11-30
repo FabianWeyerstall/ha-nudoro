@@ -42,6 +42,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_acknowledge,
         ws_snooze,
         ws_restore,
+        ws_send_digest,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.data[_REGISTERED] = True
@@ -81,6 +82,8 @@ def build_overview(runtime: NudoroRuntime) -> dict[str, Any]:
         "log": [
             finding_details(f) for f in recent_findings(store, now)[:MAX_LOG_ENTRIES]
         ],
+        "baseline": runtime.baseline.status(),
+        "delivery": runtime.delivery_status(),
     }
 
 
@@ -89,6 +92,8 @@ def _act(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
     action: Callable[[NudoroRuntime, str], Finding],
+    *,
+    clear: bool = False,
 ) -> None:
     """Run an action on one finding and answer with the updated finding."""
     if (runtime := _runtime(hass)) is None:
@@ -100,6 +105,8 @@ def _act(
         connection.send_error(msg["id"], "not_found", "Finding not found")
         return
     runtime.async_store_changed()
+    if clear:
+        hass.async_create_task(runtime.async_clear_notifications(finding))
     connection.send_result(msg["id"], finding_details(finding))
 
 
@@ -152,6 +159,7 @@ def ws_acknowledge(
         connection,
         msg,
         lambda runtime, uid: runtime.store.acknowledge(uid, dt_util.utcnow()),
+        clear=True,
     )
 
 
@@ -171,7 +179,13 @@ def ws_snooze(
 ) -> None:
     """Hide a finding for a while."""
     until = dt_util.utcnow() + timedelta(minutes=msg["minutes"])
-    _act(hass, connection, msg, lambda runtime, uid: runtime.store.snooze(uid, until))
+    _act(
+        hass,
+        connection,
+        msg,
+        lambda runtime, uid: runtime.store.snooze(uid, until),
+        clear=True,
+    )
 
 
 @websocket_api.require_admin
@@ -184,3 +198,16 @@ def ws_restore(
 ) -> None:
     """Show an acknowledged or snoozed finding again."""
     _act(hass, connection, msg, lambda runtime, uid: runtime.store.restore(uid))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "nudoro/send_digest"})
+@websocket_api.async_response
+async def ws_send_digest(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Send the daily brief now. Answers with the number of briefs sent."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    connection.send_result(msg["id"], {"sent": await runtime.async_send_digest()})

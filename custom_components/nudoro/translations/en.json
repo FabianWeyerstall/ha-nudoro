@@ -3,12 +3,12 @@
     "step": {
       "user": {
         "title": "Set up Nudoro",
-        "description": "Nudoro starts in shadow mode: it only records what it would have told you and does not notify anyone yet.",
+        "description": "Nudoro starts in shadow mode: it only records what it would have told you and notifies nobody yet. Add recipients afterwards on the integration page.",
         "data": {
           "weather_entity": "Weather entity"
         },
         "data_description": {
-          "weather_entity": "Used to warn about open windows before rain. Needs an hourly forecast. Optional."
+          "weather_entity": "Lets Nudoro warn about open windows before rain arrives. Needs an hourly forecast. Optional."
         }
       }
     },
@@ -23,24 +23,101 @@
         "data": {
           "shadow_mode": "Shadow mode",
           "detectors": "Detectors",
-          "weather_entity": "Weather entity"
+          "weather_entity": "Weather entity",
+          "digest_time": "Daily brief at",
+          "quiet_start": "Quiet hours from",
+          "quiet_end": "Quiet hours until",
+          "daily_budget": "Interruptions per person and day"
         },
         "data_description": {
-          "shadow_mode": "Only record findings. Nobody gets notified while this is on.",
-          "detectors": "What Nudoro watches for. Switching one off closes its open findings.",
-          "weather_entity": "Used to warn about open windows before rain. Needs an hourly forecast."
+          "shadow_mode": "Only record findings. While this is on, nobody is notified.",
+          "detectors": "What Nudoro watches. Switching a detector off closes its open findings.",
+          "weather_entity": "Lets Nudoro warn about open windows before rain arrives. Needs an hourly forecast.",
+          "digest_time": "When the daily brief with everything that could wait goes out.",
+          "quiet_start": "No pushes from this time on, except critical ones. The same time for start and end means no quiet hours.",
+          "quiet_end": "Held-back findings that are still open go out at this time.",
+          "daily_budget": "Pushes beyond this number go into the daily brief. Critical findings always come through."
         }
+      }
+    }
+  },
+  "config_subentries": {
+    "recipient": {
+      "initiate_flow": {
+        "user": "Add recipient",
+        "reconfigure": "Edit recipient"
+      },
+      "entry_type": "Recipient",
+      "step": {
+        "user": {
+          "title": "Add recipient",
+          "description": "Who gets which findings, on which phone.",
+          "data": {
+            "name": "Name",
+            "notify_service": "Notification service",
+            "person": "Person",
+            "admin": "Admin",
+            "categories": "Categories"
+          },
+          "data_description": {
+            "name": "How Nudoro names this recipient.",
+            "notify_service": "Usually the Companion App: mobile_app_… Buttons work only there.",
+            "person": "Optional. \"Next moment\" findings then wait until this person is at home.",
+            "admin": "Admins get every category, whatever is ticked below.",
+            "categories": "What this recipient gets. New members start with none."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit recipient",
+          "data": {
+            "name": "Name",
+            "notify_service": "Notification service",
+            "person": "Person",
+            "admin": "Admin",
+            "categories": "Categories"
+          },
+          "data_description": {
+            "notify_service": "Usually the Companion App: mobile_app_… Buttons work only there.",
+            "person": "Optional. \"Next moment\" findings then wait until this person is at home.",
+            "admin": "Admins get every category, whatever is ticked below.",
+            "categories": "What this recipient gets."
+          }
+        }
+      },
+      "error": {
+        "unknown_service": "This notification service does not exist."
+      },
+      "abort": {
+        "reconfigure_successful": "The recipient was changed."
       }
     }
   },
   "selector": {
     "detectors": {
       "options": {
-        "window_rain": "Window open and rain on its way",
+        "window_rain": "Window open and rain coming",
         "open_too_long": "Window, door or garage door open too long",
         "nobody_home_open": "Nobody home and something open",
         "battery_low": "Battery low",
-        "unavailable": "Device not reporting for hours"
+        "unavailable": "Device silent for hours",
+        "baseline": "Far from normal values (consumption and labelled sensors)"
+      }
+    },
+    "categories": {
+      "options": {
+        "security": "Security",
+        "weather_building": "Weather and building",
+        "energy": "Energy and consumption",
+        "household": "Household and appliances",
+        "device_health": "Device health",
+        "comfort": "Comfort"
+      }
+    },
+    "feedback": {
+      "options": {
+        "helpful": "Helpful",
+        "annoying": "Annoying",
+        "none": "Clear rating"
       }
     }
   },
@@ -52,6 +129,95 @@
       "shadow_log": {
         "name": "Shadow log"
       }
+    },
+    "switch": {
+      "shadow_mode": {
+        "name": "Shadow mode"
+      }
+    },
+    "button": {
+      "send_digest": {
+        "name": "Send daily brief now"
+      }
+    },
+    "event": {
+      "new_finding": {
+        "name": "New finding",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "security": "Security",
+              "weather_building": "Weather and building",
+              "energy": "Energy and consumption",
+              "household": "Household and appliances",
+              "device_health": "Device health",
+              "comfort": "Comfort"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "feedback": {
+      "name": "Rate a finding",
+      "description": "Rates a finding as helpful or annoying, or clears the rating.",
+      "fields": {
+        "finding_id": {
+          "name": "Finding ID",
+          "description": "The finding_id from the event or from Get findings."
+        },
+        "feedback": {
+          "name": "Rating",
+          "description": "Helpful, annoying, or clear the rating."
+        }
+      }
+    },
+    "acknowledge": {
+      "name": "Acknowledge a finding",
+      "description": "Hides a finding until its situation is over and removes its notifications.",
+      "fields": {
+        "finding_id": {
+          "name": "Finding ID",
+          "description": "The finding_id from the event or from Get findings."
+        }
+      }
+    },
+    "snooze": {
+      "name": "Snooze a finding",
+      "description": "Hides a finding for a while.",
+      "fields": {
+        "finding_id": {
+          "name": "Finding ID",
+          "description": "The finding_id from the event or from Get findings."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "How long to hide the finding."
+        }
+      }
+    },
+    "get_findings": {
+      "name": "Get findings",
+      "description": "Returns the open findings as response data.",
+      "fields": {
+        "include_hidden": {
+          "name": "Include hidden",
+          "description": "Also return acknowledged, snoozed and shadow findings."
+        }
+      }
+    },
+    "send_digest": {
+      "name": "Send daily brief",
+      "description": "Sends every recipient their daily brief now."
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Nudoro is not set up."
+    },
+    "finding_not_found": {
+      "message": "There is no finding {finding_id}."
     }
   }
 }
