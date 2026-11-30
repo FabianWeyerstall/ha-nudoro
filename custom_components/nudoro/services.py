@@ -72,11 +72,9 @@ def async_register_services(hass: HomeAssistant) -> None:
     async def snooze(call: ServiceCall) -> None:
         runtime = _runtime(hass)
         finding = _finding(runtime, call.data[ATTR_FINDING_ID])
-        runtime.store.snooze(
-            finding.uid, dt_util.utcnow() + timedelta(minutes=call.data[ATTR_MINUTES])
+        await runtime.async_snooze(
+            finding, dt_util.utcnow() + timedelta(minutes=call.data[ATTR_MINUTES])
         )
-        await runtime.async_clear_notifications(finding)
-        runtime.async_store_changed()
 
     async def get_findings(call: ServiceCall) -> ServiceResponse:
         runtime = _runtime(hass)
