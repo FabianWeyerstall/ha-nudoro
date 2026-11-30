@@ -3,7 +3,13 @@
     "step": {
       "user": {
         "title": "Set up Nudoro",
-        "description": "Nudoro starts in shadow mode: it only records what it would have told you and does not notify anyone yet."
+        "description": "Nudoro starts in shadow mode: it only records what it would have told you and does not notify anyone yet.",
+        "data": {
+          "weather_entity": "Weather entity"
+        },
+        "data_description": {
+          "weather_entity": "Used to warn about open windows before rain. Needs an hourly forecast. Optional."
+        }
       }
     },
     "abort": {
@@ -15,11 +21,36 @@
       "init": {
         "title": "Nudoro options",
         "data": {
-          "shadow_mode": "Shadow mode"
+          "shadow_mode": "Shadow mode",
+          "detectors": "Detectors",
+          "weather_entity": "Weather entity"
         },
         "data_description": {
-          "shadow_mode": "Only record findings. Nobody gets notified while this is on."
+          "shadow_mode": "Only record findings. Nobody gets notified while this is on.",
+          "detectors": "What Nudoro watches for. Switching one off closes its open findings.",
+          "weather_entity": "Used to warn about open windows before rain. Needs an hourly forecast."
         }
+      }
+    }
+  },
+  "selector": {
+    "detectors": {
+      "options": {
+        "window_rain": "Window open and rain on its way",
+        "open_too_long": "Window, door or garage door open too long",
+        "nobody_home_open": "Nobody home and something open",
+        "battery_low": "Battery low",
+        "unavailable": "Device not reporting for hours"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "open_findings": {
+        "name": "Open findings"
+      },
+      "shadow_log": {
+        "name": "Shadow log"
       }
     }
   }
