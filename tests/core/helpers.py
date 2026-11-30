@@ -18,6 +18,9 @@ def entity(
     name: str = "",
     area: str | None = None,
     labels: frozenset[str] = frozenset(),
+    device_id: str | None = None,
+    platform: str | None = None,
+    unit: str | None = None,
     now: datetime = NOW,
 ) -> EntitySnapshot:
     """Build an entity whose state has not changed for ``since``."""
@@ -29,6 +32,9 @@ def entity(
         device_class=device_class,
         area=area,
         labels=labels,
+        device_id=device_id,
+        platform=platform,
+        unit=unit,
     )
 
 

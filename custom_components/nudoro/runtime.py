@@ -127,6 +127,12 @@ class NudoroRuntime:
                 self.hass.bus.async_fire(EVENT_FINDING, _event_data(finding))
         async_dispatcher_send(self.hass, self.signal)
 
+    @callback
+    def async_store_changed(self) -> None:
+        """Save soon and refresh sensors after a person changed a finding."""
+        self._storage.async_delay_save(self.store.to_dict, SAVE_DELAY)
+        async_dispatcher_send(self.hass, self.signal)
+
     async def _async_refresh_weather(self, now: datetime) -> None:
         if self.weather_entity is None:
             self.rain_expected_in = None

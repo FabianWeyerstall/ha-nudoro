@@ -71,16 +71,12 @@ class OpenFindingsSensor(NudoroSensor):
     @property
     def native_value(self) -> int:
         """Return the number of open findings."""
-        return len(visible_open_findings(self.runtime.store))
+        return len(visible_open_findings(self.runtime.store, dt_util.utcnow()))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the open findings, most important first."""
-        findings = sorted(
-            visible_open_findings(self.runtime.store),
-            key=lambda f: f.score or 0.0,
-            reverse=True,
-        )
+        findings = visible_open_findings(self.runtime.store, dt_util.utcnow())
         return {
             "shadow_mode": self.runtime.shadow_mode,
             "findings": [finding_summary(f) for f in findings[:MAX_LISTED]],
