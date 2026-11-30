@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-nudoro/main/custom_components/nudoro/brand/logo@2x.png" alt="Nudoro" width="360">
+</p>
+
 # Nudoro
 
 **Only what's notable.** Nudoro is a proactive attention layer for
@@ -5,9 +9,9 @@
 your home right now, tells the right person at the right moment, explains
 why, and learns from your feedback.
 
-> **Status: early development.** Nudoro watches your home and records what it
-> would tell you (shadow mode). It does not notify anyone yet: delivery comes
-> in a later version.
+> **Status: early development.** Nudoro starts in shadow mode and only records
+> what it would tell you. Once you add recipients and switch shadow mode off,
+> it sends pushes with buttons and a daily brief.
 
 ## Principles
 
@@ -32,6 +36,30 @@ why, and learns from your feedback.
 Nudoro starts in shadow mode. Pick a weather entity with an hourly forecast
 during setup if you want warnings about open windows before rain.
 
+### Going live
+
+1. On the Nudoro integration page, choose **Add recipient**: a name, the
+   phone's notification service (`mobile_app_…` from the Companion App; only
+   there do the buttons work), optionally the person, and either *Admin*
+   (gets every category) or the categories this person should get.
+2. Switch off **Shadow mode** (switch on the Nudoro device, or in the options).
+3. In the options, set the time of the daily brief, the quiet hours and how
+   many interruptions per person and day are fine.
+
+How findings reach people:
+
+- **Immediately** (high score): a push with the buttons *Got it*, *Later*,
+  *Annoying* and *Helpful* (Android shows the first three). *Got it* hides the
+  finding until the situation is over; *Later* reminds you again in an hour.
+- **Next moment**: a push as soon as the linked person is at home.
+- **Daily brief**: everything that could wait, in one message at the set time.
+- **On request**: only in the panel, the sensor and the actions.
+- **Quiet hours** hold back everything but critical findings; what is still
+  open afterwards goes out then. Above the daily budget, findings move to the
+  brief. Critical findings always come through.
+- When the situation ends (the window is closed), the push disappears from
+  the phone.
+
 ## What Nudoro watches
 
 | Detector | Finds | Category |
@@ -41,6 +69,20 @@ during setup if you want warnings about open windows before rain.
 | Nobody home | Everybody away while a window, door or garage door is open | Security |
 | Battery low | A replaceable battery below 15 %, or a low-battery flag, one finding per device | Device health |
 | Not reporting | A contact, leak, smoke, gas, temperature or humidity sensor, cover or lock unavailable for 6 h | Device health |
+| Far from normal | A consumption sensor three hours in a row, or a whole day, far off its usual values for that weekday type and hour | Energy / household |
+
+**Normal values** come from Home Assistant's long-term statistics, which the
+recorder keeps for every sensor with a state class. Nudoro builds a profile
+per sensor from the last eight weeks (weekdays and weekends, each hour of the
+day) using the median and the median absolute deviation, so odd hours in the
+past barely move it. If your home has that history, there is no learning
+phase; new sensors are judged after a week. Profiles are rebuilt every night,
+recent hours are read a few minutes after each hour. Power, energy, gas and
+water sensors are watched by default, except generation, feed-in and storage
+(PV, inverters, batteries, grid export, wallboxes). Put the label
+**`nudoro_baseline`** on any other sensor with statistics, such as a freezer
+thermometer, to watch it too. Small absolute changes never count (for example
+less than 30 W or 2 °C).
 
 Batteries that get charged rather than replaced are left out: phones and
 watches (Companion App), home batteries ("SOC" in the name or a power/energy
@@ -57,16 +99,20 @@ integration's options.
 - **The Nudoro panel** in the sidebar (admins only): open findings with
   buttons to rate them (helpful / annoying), tick them off ("Got it": hidden
   until the situation ends) or put them off for an hour; the log of the last
-  seven days to rate what shadow mode recorded; hidden findings; and how each
-  detector is doing.
+  seven days to rate what shadow mode recorded; hidden findings; how each
+  detector is doing, how many sensors the baseline watches, and who gets what.
 - **Sensor "Open findings"**: how many situations are open right now, with the
   list (reason, score, delivery tier) as attribute.
 - **Sensor "Shadow log"**: how many findings shadow mode recorded in the last
   seven days, counted by tier and detector, with the latest entries. Use it to
   see whether Nudoro would have been helpful or annoying before switching
   shadow mode off.
-- **Event `nudoro_finding`** on the event bus for every new finding, for your
-  own automations.
+- **Event entity "New finding"** and the bus event `nudoro_finding` for every
+  new finding, for your own automations. The event type is the category.
+- **Switch "Shadow mode"** and **button "Send daily brief now"**.
+- **Actions** `nudoro.get_findings` (returns the open findings),
+  `nudoro.feedback`, `nudoro.acknowledge`, `nudoro.snooze` and
+  `nudoro.send_digest`.
 - **Diagnostics** with all stored findings, under the integration's menu.
 
 ## Development
@@ -93,9 +139,10 @@ publishes the GitHub release that HACS offers as an update.
 erkennt, was im Haus gerade wichtig ist, sagt es der richtigen Person zum
 richtigen Zeitpunkt, begründet es und lernt aus Rückmeldungen.
 
-> **Stand: frühe Entwicklung.** Nudoro beobachtet das Haus und protokolliert,
-> was es dir sagen würde (Schattenmodus). Benachrichtigungen kommen in einer
-> späteren Version.
+> **Stand: frühe Entwicklung.** Nudoro startet im Schattenmodus und
+> protokolliert nur, was es dir sagen würde. Mit Empfängern und
+> ausgeschaltetem Schattenmodus schickt es Pushes mit Knöpfen und einen
+> Tagesbrief.
 
 Grundsätze: funktioniert ohne KI, lieber schweigen als nerven, jeder Hinweis
 mit Begründung, eingebaute Sicherheit (Schlösser, Alarm, Sirenen, Ventile,
@@ -110,9 +157,27 @@ Knöpfen zum Bewerten (hilfreich/nervt), Abhaken und auf später Verschieben,
 dazu das Protokoll der letzten 7 Tage und den Stand jedes Detektors.
 
 Detektoren: Fenster offen bei Regen, zu lange offen, niemand zu Hause und etwas
-offen, Batterie schwach, Gerät meldet sich seit Stunden nicht. Das Label
-`nudoro_ignore` blendet Entitäten oder Geräte aus. Die Sensoren „Offene Befunde“
-und „Schattenprotokoll“ zeigen, was Nudoro gemeldet hätte.
+offen, Batterie schwach, Gerät meldet sich seit Stunden nicht und Abweichung
+vom Normalwert. Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
+Die Sensoren „Offene Befunde“ und „Schattenprotokoll“ zeigen, was Nudoro
+gemeldet hätte.
+
+**Normalwerte** kommen aus der Langzeitstatistik von Home Assistant: acht
+Wochen, getrennt nach Werktag und Wochenende und nach Stunde, mit Median und
+Streuung. Wer diese Historie hat, braucht keine Lernphase. Beobachtet werden
+Leistung, Energie, Gas und Wasser, aber nicht Erzeugung, Einspeisung und
+Speicher (PV, Wechselrichter, Batterien, Netzeinspeisung, Wallbox). Mit dem
+Label `nudoro_baseline` kommt jeder andere Sensor mit Statistik dazu, etwa das
+Thermometer der Gefriertruhe. Gemeldet wird, wenn ein Sensor drei Stunden am
+Stück oder einen ganzen Tag deutlich vom Üblichen abweicht.
+
+**Scharf schalten:** Auf der Seite der Integration **Empfänger hinzufügen**
+(Benachrichtigungsdienst `mobile_app_…`, optional die Person, Admin oder
+freigeschaltete Kategorien), dann den Schalter **Schattenmodus** ausschalten.
+In den Optionen stellst du Tagesbrief, Ruhezeit und Unterbrechungen pro Tag
+ein. Sofort-Hinweise kommen als Push mit *Abhaken*, *Später*, *Nervt* und
+*Hilfreich*, alles andere im Tagesbrief. Kritische Befunde kommen immer durch.
+Ist die Situation vorbei, verschwindet der Push vom Handy.
 
 ## License
 
