@@ -77,7 +77,7 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "appliance_done": lambda d: f"{d['entity']} is done",
         "expected_run_missing": lambda d: (
-            f"{d['entity']} has not run for {d['hours']} h, it usually does"
+            f"{d['entity']} has not run for {d['hours']} h, it should daily"
         ),
     },
     "de": {
@@ -112,7 +112,7 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "appliance_done": lambda d: f"{d['entity']} ist fertig",
         "expected_run_missing": lambda d: (
-            f"{d['entity']} lief seit {d['hours']} h nicht, sonst schon"
+            f"{d['entity']} lief seit {d['hours']} h nicht, sollte täglich"
         ),
     },
 }

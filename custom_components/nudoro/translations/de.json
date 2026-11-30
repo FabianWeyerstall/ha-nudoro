@@ -100,7 +100,9 @@
         "nobody_home_open": "Niemand zu Hause und etwas offen",
         "battery_low": "Batterie schwach",
         "unavailable": "Gerät meldet sich seit Stunden nicht",
-        "baseline": "Abweichung vom Normalwert (Verbrauch und markierte Sensoren)"
+        "baseline": "Abweichung vom Normalwert (Verbrauch und markierte Sensoren)",
+        "appliance_done": "Gerät fertig (Waschmaschine, Trockner, Spülmaschine)",
+        "expected_run_missing": "Täglicher Lauf blieb aus (Label nudoro_daily_run)"
       }
     },
     "categories": {

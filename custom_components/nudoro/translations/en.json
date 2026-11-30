@@ -100,7 +100,9 @@
         "nobody_home_open": "Nobody home and something open",
         "battery_low": "Battery low",
         "unavailable": "Device silent for hours",
-        "baseline": "Far from normal values (consumption and labelled sensors)"
+        "baseline": "Far from normal values (consumption and labelled sensors)",
+        "appliance_done": "Appliance done (washing machine, dryer, dishwasher)",
+        "expected_run_missing": "Daily run missing (label nudoro_daily_run)"
       }
     },
     "categories": {

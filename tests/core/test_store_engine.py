@@ -207,7 +207,11 @@ class TestEngine:
         )
         result = Engine(FindingStore()).run(snap, build_detectors(DETECTOR_IDS))
         # The baseline detector needs statistics, which this home has none of.
-        assert {f.detector for f in result.new} == set(DETECTOR_IDS) - {"baseline"}
+        assert {f.detector for f in result.new} == set(DETECTOR_IDS) - {
+            "baseline",
+            "appliance_done",
+            "expected_run_missing",
+        }
 
 
 def test_shadow_summary_and_visible_findings() -> None:
