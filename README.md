@@ -71,6 +71,11 @@ ruff check . && ruff format --check .
 The decision logic lives in `custom_components/nudoro/core` and must not import
 Home Assistant. A test enforces this.
 
+To release, set the new version in `custom_components/nudoro/manifest.json`,
+merge it into `main` and push a matching tag (`v0.3.0`, or `v0.3.0-beta.1` for
+a pre-release). A workflow then publishes the GitHub release that HACS offers
+as an update.
+
 ---
 
 ## Deutsch
