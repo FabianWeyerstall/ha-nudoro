@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nudoro einrichten",
+        "description": "Nudoro startet im Schattenmodus: Es protokolliert nur, was es dir gesagt hätte, und benachrichtigt noch niemanden."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Nudoro ist bereits eingerichtet. Es ist nur eine Instanz möglich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nudoro-Optionen",
+        "data": {
+          "shadow_mode": "Schattenmodus"
+        },
+        "data_description": {
+          "shadow_mode": "Befunde nur protokollieren. Solange das an ist, wird niemand benachrichtigt."
+        }
+      }
+    }
+  }
+}

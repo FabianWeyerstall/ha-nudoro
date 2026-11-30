@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Nudoro",
+        "description": "Nudoro starts in shadow mode: it only records what it would have told you and does not notify anyone yet."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Nudoro is already set up. Only one instance is possible."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nudoro options",
+        "data": {
+          "shadow_mode": "Shadow mode"
+        },
+        "data_description": {
+          "shadow_mode": "Only record findings. Nobody gets notified while this is on."
+        }
+      }
+    }
+  }
+}
