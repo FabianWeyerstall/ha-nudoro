@@ -1,0 +1,100 @@
+"""A snapshot of the home at one moment: what detectors look at.
+
+The Home Assistant layer builds the snapshot from its state machine and
+registries. Detectors only ever see this plain data.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Final
+
+# Users put this label on entities Nudoro should never look at.
+IGNORE_LABEL: Final = "nudoro_ignore"
+
+UNAVAILABLE_STATES: Final = frozenset({"unavailable", "unknown"})
+
+
+@dataclass(frozen=True)
+class EntitySnapshot:
+    """One entity as a detector sees it."""
+
+    entity_id: str
+    state: str
+    last_changed: datetime
+    name: str = ""
+    device_class: str | None = None
+    area: str | None = None
+    labels: frozenset[str] = field(default_factory=frozenset)
+
+    @property
+    def domain(self) -> str:
+        """Return the domain part of the entity ID."""
+        return self.entity_id.split(".", 1)[0]
+
+    @property
+    def display_name(self) -> str:
+        """Return the friendly name, falling back to the entity ID."""
+        return self.name or self.entity_id
+
+    @property
+    def available(self) -> bool:
+        """Return whether the entity currently reports a real state."""
+        return self.state not in UNAVAILABLE_STATES
+
+    @property
+    def numeric(self) -> float | None:
+        """Return the state as a number, or None if it is not one."""
+        try:
+            return float(self.state)
+        except (TypeError, ValueError):
+            return None
+
+    def unchanged_for(self, now: datetime) -> timedelta:
+        """Return how long the state has not changed."""
+        return now - self.last_changed
+
+
+@dataclass(frozen=True)
+class HouseSnapshot:
+    """Everything detectors know about the home at ``now``."""
+
+    now: datetime
+    entities: tuple[EntitySnapshot, ...] = ()
+    # Time until rain is expected; None means no rain expected or unknown.
+    rain_expected_in: timedelta | None = None
+
+    def relevant(
+        self, domains: Iterable[str], device_classes: Iterable[str] | None = None
+    ) -> list[EntitySnapshot]:
+        """Return entities of the given domains and device classes.
+
+        Entities labelled ``nudoro_ignore`` are always left out.
+        """
+        domain_set = frozenset(domains)
+        class_set = frozenset(device_classes) if device_classes is not None else None
+        return [
+            entity
+            for entity in self.entities
+            if entity.domain in domain_set
+            and IGNORE_LABEL not in entity.labels
+            and (class_set is None or entity.device_class in class_set)
+        ]
+
+    @property
+    def persons(self) -> list[EntitySnapshot]:
+        """Return all person entities."""
+        return self.relevant(["person"])
+
+    @property
+    def nobody_home(self) -> bool:
+        """Return True only if persons exist and none of them is home.
+
+        Persons whose location is unknown do not count as away.
+        """
+        persons = self.persons
+        if not persons:
+            return False
+        return all(person.available and person.state != "home" for person in persons)

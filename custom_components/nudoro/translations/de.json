@@ -3,7 +3,13 @@
     "step": {
       "user": {
         "title": "Nudoro einrichten",
-        "description": "Nudoro startet im Schattenmodus: Es protokolliert nur, was es dir gesagt hätte, und benachrichtigt noch niemanden."
+        "description": "Nudoro startet im Schattenmodus: Es protokolliert nur, was es dir gesagt hätte, und benachrichtigt noch niemanden.",
+        "data": {
+          "weather_entity": "Wetter-Entität"
+        },
+        "data_description": {
+          "weather_entity": "Damit warnt Nudoro vor offenen Fenstern, bevor Regen kommt. Braucht eine stündliche Vorhersage. Optional."
+        }
       }
     },
     "abort": {
@@ -15,11 +21,36 @@
       "init": {
         "title": "Nudoro-Optionen",
         "data": {
-          "shadow_mode": "Schattenmodus"
+          "shadow_mode": "Schattenmodus",
+          "detectors": "Detektoren",
+          "weather_entity": "Wetter-Entität"
         },
         "data_description": {
-          "shadow_mode": "Befunde nur protokollieren. Solange das an ist, wird niemand benachrichtigt."
+          "shadow_mode": "Befunde nur protokollieren. Solange das an ist, wird niemand benachrichtigt.",
+          "detectors": "Worauf Nudoro achtet. Wer einen Detektor abschaltet, schließt dessen offene Befunde.",
+          "weather_entity": "Damit warnt Nudoro vor offenen Fenstern, bevor Regen kommt. Braucht eine stündliche Vorhersage."
         }
+      }
+    }
+  },
+  "selector": {
+    "detectors": {
+      "options": {
+        "window_rain": "Fenster offen und Regen im Anmarsch",
+        "open_too_long": "Fenster, Tür oder Garagentor zu lange offen",
+        "nobody_home_open": "Niemand zu Hause und etwas offen",
+        "battery_low": "Batterie schwach",
+        "unavailable": "Gerät meldet sich seit Stunden nicht"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "open_findings": {
+        "name": "Offene Befunde"
+      },
+      "shadow_log": {
+        "name": "Schattenprotokoll"
       }
     }
   }

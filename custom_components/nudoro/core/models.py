@@ -40,6 +40,16 @@ class FindingStatus(StrEnum):
     CLOSED = "closed"
 
 
+class DeliveryTier(StrEnum):
+    """How a finding reaches people, decided by its score."""
+
+    IMMEDIATE = "immediate"
+    NEXT_MOMENT = "next_moment"
+    DIGEST = "digest"
+    PULL_ONLY = "pull_only"
+    DISCARD = "discard"
+
+
 class FeedbackKind(StrEnum):
     """What a person can answer to a delivered finding."""
 
@@ -70,6 +80,8 @@ class Finding:
 
     ``urgency`` and ``importance`` range from 0.0 to 1.0. ``key`` identifies
     the situation, so the same situation is never reported twice in parallel.
+    ``reason`` is a plain English explanation for logs and diagnostics;
+    ``reason_key`` and ``reason_data`` let the formatter build localized text.
     """
 
     key: str
@@ -83,8 +95,13 @@ class Finding:
     areas: tuple[str, ...] = ()
     entity_ids: tuple[str, ...] = ()
     proposed_action: ProposedAction | None = None
+    reason_key: str = ""
+    reason_data: Mapping[str, Any] = field(default_factory=dict)
     status: FindingStatus = FindingStatus.DETECTED
     score: float | None = None
+    tier: DeliveryTier | None = None
+    # True when the finding was only recorded because shadow mode was on.
+    shadow: bool = False
     detected_at: datetime = field(default_factory=utcnow)
     history: list[tuple[datetime, FindingStatus]] = field(default_factory=list)
 
@@ -100,3 +117,16 @@ class Finding:
                 raise ValueError(f"{name} must be between 0.0 and 1.0, got {value}")
         if not self.history:
             self.history.append((self.detected_at, self.status))
+
+    @property
+    def is_open(self) -> bool:
+        """Return whether the situation behind the finding still exists."""
+        return self.status is not FindingStatus.CLOSED
+
+    @property
+    def closed_at(self) -> datetime | None:
+        """Return when the finding was closed, if it was."""
+        for at, status in reversed(self.history):
+            if status is FindingStatus.CLOSED:
+                return at
+        return None
