@@ -39,8 +39,12 @@ during setup if you want warnings about open windows before rain.
 | Window and rain | An open window while rain is expected within the hour | Weather and building |
 | Open too long | A window (2 h), door (15 min) or garage door/gate (15 min) left open | Security / weather and building |
 | Nobody home | Everybody away while a window, door or garage door is open | Security |
-| Battery low | A battery sensor below 15 %, or a low-battery flag | Device health |
+| Battery low | A replaceable battery below 15 %, or a low-battery flag, one finding per device | Device health |
 | Not reporting | A contact, leak, smoke, gas, temperature or humidity sensor, cover or lock unavailable for 6 h | Device health |
+
+Batteries that get charged rather than replaced are left out: phones and
+watches (Companion App), home batteries ("SOC" in the name or a power/energy
+sensor on the same device) and anything with a charging sensor.
 
 Windows, doors and garage doors are binary sensors with the device class
 `window`, `door` or `garage_door`, or covers with the device class `window`,
@@ -50,6 +54,11 @@ integration's options.
 
 ## What you get
 
+- **The Nudoro panel** in the sidebar (admins only): open findings with
+  buttons to rate them (helpful / annoying), tick them off ("Got it": hidden
+  until the situation ends) or put them off for an hour; the log of the last
+  seven days to rate what shadow mode recorded; hidden findings; and how each
+  detector is doing.
 - **Sensor "Open findings"**: how many situations are open right now, with the
   list (reason, score, delivery tier) as attribute.
 - **Sensor "Shadow log"**: how many findings shadow mode recorded in the last
@@ -71,10 +80,10 @@ ruff check . && ruff format --check .
 The decision logic lives in `custom_components/nudoro/core` and must not import
 Home Assistant. A test enforces this.
 
-To release, set the new version in `custom_components/nudoro/manifest.json`,
-merge it into `main` and push a matching tag (`v0.3.0`, or `v0.3.0-beta.1` for
-a pre-release). A workflow then publishes the GitHub release that HACS offers
-as an update.
+To release, set the new version in `custom_components/nudoro/manifest.json`
+and merge it into `main`. Then either push a matching tag (`v0.3.0`, or
+`v0.3.0-beta.1` for a pre-release) or run the *Release* workflow by hand. It
+publishes the GitHub release that HACS offers as an update.
 
 ---
 
@@ -95,6 +104,10 @@ geschaltet und nur in der App bestätigt, nie per Sprache), lokal zuerst.
 
 Installation über HACS als benutzerdefiniertes Repository vom Typ
 *Integration*, danach unter **Einstellungen → Geräte & Dienste** hinzufügen.
+
+Das **Nudoro-Panel** in der Seitenleiste (nur Admins) zeigt offene Befunde mit
+Knöpfen zum Bewerten (hilfreich/nervt), Abhaken und auf später Verschieben,
+dazu das Protokoll der letzten 7 Tage und den Stand jedes Detektors.
 
 Detektoren: Fenster offen bei Regen, zu lange offen, niemand zu Hause und etwas
 offen, Batterie schwach, Gerät meldet sich seit Stunden nicht. Das Label

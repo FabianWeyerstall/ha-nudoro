@@ -10,6 +10,7 @@ from .lifecycle import transition
 from .models import (
     Category,
     DeliveryTier,
+    FeedbackKind,
     Finding,
     FindingStatus,
     ProposedAction,
@@ -68,6 +69,47 @@ class FindingStore:
         finding = self._open.pop(key, None)
         if finding is not None:
             transition(finding, FindingStatus.CLOSED, at=now)
+        return finding
+
+    def find(self, uid: str) -> Finding | None:
+        """Return the finding with this unique ID, if it is stored."""
+        for finding in reversed(self._findings):
+            if finding.uid == uid:
+                return finding
+        return None
+
+    def _require(self, uid: str) -> Finding:
+        if (finding := self.find(uid)) is None:
+            raise KeyError(uid)
+        return finding
+
+    def set_feedback(
+        self, uid: str, feedback: FeedbackKind | None, now: datetime
+    ) -> Finding:
+        """Record (or clear, with None) a person's verdict on a finding."""
+        finding = self._require(uid)
+        finding.feedback = feedback
+        finding.feedback_at = None if feedback is None else now
+        return finding
+
+    def acknowledge(self, uid: str, now: datetime) -> Finding:
+        """Hide a finding until its situation ends. It is not reported again."""
+        finding = self._require(uid)
+        finding.acknowledged_at = now
+        finding.snoozed_until = None
+        return finding
+
+    def snooze(self, uid: str, until: datetime) -> Finding:
+        """Hide a finding until ``until``."""
+        finding = self._require(uid)
+        finding.snoozed_until = until
+        return finding
+
+    def restore(self, uid: str) -> Finding:
+        """Show an acknowledged or snoozed finding again."""
+        finding = self._require(uid)
+        finding.acknowledged_at = None
+        finding.snoozed_until = None
         return finding
 
     def reports_since(self, key: str, since: datetime) -> int:
@@ -150,6 +192,10 @@ def finding_to_dict(finding: Finding) -> dict[str, Any]:
         "score": finding.score,
         "tier": None if finding.tier is None else finding.tier.value,
         "shadow": finding.shadow,
+        "feedback": None if finding.feedback is None else finding.feedback.value,
+        "feedback_at": _iso(finding.feedback_at),
+        "acknowledged_at": _iso(finding.acknowledged_at),
+        "snoozed_until": _iso(finding.snoozed_until),
         "detected_at": finding.detected_at.isoformat(),
         "history": [[at.isoformat(), status.value] for at, status in finding.history],
     }
@@ -159,6 +205,7 @@ def finding_from_dict(data: Mapping[str, Any]) -> Finding:
     """Restore a finding from ``finding_to_dict`` output."""
     action = data.get("proposed_action")
     tier = data.get("tier")
+    feedback = data.get("feedback")
     return Finding(
         key=data["key"],
         detector=data["detector"],
@@ -184,9 +231,21 @@ def finding_from_dict(data: Mapping[str, Any]) -> Finding:
         score=data.get("score"),
         tier=None if tier is None else DeliveryTier(tier),
         shadow=bool(data.get("shadow", False)),
+        feedback=None if feedback is None else FeedbackKind(feedback),
+        feedback_at=_parse(data.get("feedback_at")),
+        acknowledged_at=_parse(data.get("acknowledged_at")),
+        snoozed_until=_parse(data.get("snoozed_until")),
         detected_at=datetime.fromisoformat(data["detected_at"]),
         history=[
             (datetime.fromisoformat(at), FindingStatus(status))
             for at, status in data.get("history", [])
         ],
     )
+
+
+def _iso(value: datetime | None) -> str | None:
+    return None if value is None else value.isoformat()
+
+
+def _parse(value: Any) -> datetime | None:
+    return None if value is None else datetime.fromisoformat(value)
