@@ -33,6 +33,8 @@ def finding_summary(finding: Finding) -> dict[str, Any]:
         "feedback": None if finding.feedback is None else finding.feedback.value,
         "acknowledged_at": _iso(finding.acknowledged_at),
         "snoozed_until": _iso(finding.snoozed_until),
+        "delivered": bool(finding.delivered_to),
+        "in_digest": bool(finding.digested_to),
         "detected_at": finding.detected_at.isoformat(),
         "closed_at": _iso(finding.closed_at),
     }

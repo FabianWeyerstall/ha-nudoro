@@ -45,6 +45,27 @@ const STRINGS = {
     notLoaded: "Nudoro is not set up or not loaded.",
     shadow: "shadow",
     min: "min",
+    liveText: "Nudoro notifies:",
+    noRecipients:
+      "No recipient yet: nobody gets notified. Add one on the integration page (Add recipient).",
+    shadowHowTo: "Switch off shadow mode with the switch on the Nudoro device or in the options.",
+    delivery: "Delivery",
+    recipients: "Recipients",
+    admin: "admin",
+    sentToday: "pushes today",
+    quietHours: "Quiet hours",
+    digestAt: "Daily brief at",
+    budget: "Interruptions per day",
+    lastDigest: "Last brief",
+    sendDigest: "Send daily brief now",
+    digestSent: "Daily briefs sent:",
+    pushed: "pushed",
+    inDigest: "in the brief",
+    baselineWatched: "sensors watched",
+    baselineReady: "ready",
+    baselineLearning: "still learning",
+    baselineNoRecorder: "Needs the recorder with long-term statistics.",
+    addRecipient: "Add recipient",
   },
   de: {
     title: "Nudoro",
@@ -88,6 +109,27 @@ const STRINGS = {
     notLoaded: "Nudoro ist nicht eingerichtet oder nicht geladen.",
     shadow: "Schatten",
     min: "min",
+    liveText: "Nudoro benachrichtigt:",
+    noRecipients:
+      "Noch kein Empfänger: Niemand wird benachrichtigt. Füge einen auf der Seite der Integration hinzu (Empfänger hinzufügen).",
+    shadowHowTo: "Den Schattenmodus schaltest du mit dem Schalter am Nudoro-Gerät oder in den Optionen ab.",
+    delivery: "Zustellung",
+    recipients: "Empfänger",
+    admin: "Admin",
+    sentToday: "Pushes heute",
+    quietHours: "Ruhezeit",
+    digestAt: "Tagesbrief um",
+    budget: "Unterbrechungen pro Tag",
+    lastDigest: "Letzter Brief",
+    sendDigest: "Tagesbrief jetzt senden",
+    digestSent: "Tagesbriefe gesendet:",
+    pushed: "gepusht",
+    inDigest: "im Brief",
+    baselineWatched: "Sensoren beobachtet",
+    baselineReady: "bereit",
+    baselineLearning: "lernen noch",
+    baselineNoRecorder: "Braucht den Recorder mit Langzeitstatistik.",
+    addRecipient: "Empfänger hinzufügen",
   },
 };
 
@@ -134,6 +176,10 @@ const DETECTORS = {
     nobody_home_open: ["Nobody home", "Everybody away, something still open"],
     battery_low: ["Battery low", "Replaceable batteries below 15 %"],
     unavailable: ["Not reporting", "Watched devices silent for 6 h"],
+    baseline: [
+      "Far from normal",
+      "Consumption and labelled sensors: 3 h in a row or a whole day far off their usual values",
+    ],
   },
   de: {
     window_rain: ["Fenster und Regen", "Fenster offen, Regen im Anmarsch"],
@@ -141,8 +187,19 @@ const DETECTORS = {
     nobody_home_open: ["Niemand zu Hause", "Alle weg, aber etwas offen"],
     battery_low: ["Batterie schwach", "Wechselbatterien unter 15 %"],
     unavailable: ["Meldet sich nicht", "Überwachte Geräte seit 6 h still"],
+    baseline: [
+      "Abweichung vom Normalwert",
+      "Verbrauch und markierte Sensoren: 3 h am Stück oder ein ganzer Tag weit weg vom Üblichen",
+    ],
   },
 };
+
+function num(value, lang) {
+  if (typeof value !== "number") {
+    return String(value ?? "");
+  }
+  return value.toLocaleString(lang === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 3 });
+}
 
 const REASONS = {
   en: {
@@ -154,6 +211,14 @@ const REASONS = {
         ? `${d.entity}: battery low`
         : `${d.entity}: battery at ${d.level} %`,
     unavailable: (d) => `${d.entity} has not reported for ${d.hours} h`,
+    baseline_high: (d) =>
+      `${d.entity}: ${d.hours} h well above normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_low: (d) =>
+      `${d.entity}: ${d.hours} h well below normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_day_high: (d) =>
+      `${d.entity}: yesterday well above normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_day_low: (d) =>
+      `${d.entity}: yesterday well below normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
   },
   de: {
     window_rain: (d) => `Regen in etwa ${d.minutes} min und ${d.entity} ist offen`,
@@ -164,6 +229,14 @@ const REASONS = {
         ? `${d.entity}: Batterie schwach`
         : `${d.entity}: Batterie bei ${d.level} %`,
     unavailable: (d) => `${d.entity} meldet sich seit ${d.hours} h nicht`,
+    baseline_high: (d) =>
+      `${d.entity}: seit ${d.hours} h deutlich über normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_low: (d) =>
+      `${d.entity}: seit ${d.hours} h deutlich unter normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_day_high: (d) =>
+      `${d.entity}: gestern deutlich über normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_day_low: (d) =>
+      `${d.entity}: gestern deutlich unter normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
   },
 };
 
@@ -177,6 +250,7 @@ const ICONS = {
 };
 
 const REFRESH_MS = 30000;
+const ICON_URL = "/nudoro_static/nudoro-icon.svg";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -267,6 +341,16 @@ class NudoroPanel extends HTMLElement {
     }
   }
 
+  async _sendDigest() {
+    try {
+      const result = await this._hass.callWS({ type: "nudoro/send_digest" });
+      this._notice = `${this._t("digestSent")} ${result.sent}`;
+    } catch (err) {
+      this._error = err?.message || String(err);
+    }
+    await this._load();
+  }
+
   _onClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) {
@@ -294,6 +378,8 @@ class NudoroPanel extends HTMLElement {
       this._act("nudoro/snooze", id, { minutes: 60 });
     } else if (action === "restore") {
       this._act("nudoro/restore", id);
+    } else if (action === "send-digest") {
+      this._sendDigest();
     } else if (action === "options") {
       history.pushState(null, "", "/config/integrations/integration/nudoro");
       window.dispatchEvent(new CustomEvent("location-changed"));
@@ -346,6 +432,7 @@ class NudoroPanel extends HTMLElement {
       <style>${STYLES}</style>
       <div class="toolbar">
         <ha-menu-button></ha-menu-button>
+        <img class="logo" src="${ICON_URL}" alt="">
         <div class="main-title">${escapeHtml(this._t("title"))}
           <span class="subtitle">${escapeHtml(this._t("subtitle"))}</span></div>
         <button class="icon-button" data-action="refresh" title="${escapeHtml(this._t("refresh"))}">
@@ -353,6 +440,7 @@ class NudoroPanel extends HTMLElement {
       </div>
       <div class="content">
         ${this._error ? `<div class="banner error">${escapeHtml(this._error)}</div>` : ""}
+        ${this._notice ? `<div class="banner live">${escapeHtml(this._notice)}</div>` : ""}
         ${data ? this._renderBody(data) : `<div class="loading">…</div>`}
       </div>`;
     const menu = this.shadowRoot.querySelector("ha-menu-button");
@@ -363,13 +451,31 @@ class NudoroPanel extends HTMLElement {
   }
 
   _renderBody(data) {
+    if (this._notice && this._noticeShown && Date.now() - this._noticeShown > 8000) {
+      this._notice = null;
+    }
+    if (this._notice && !this._noticeShown) {
+      this._noticeShown = Date.now();
+    } else if (!this._notice) {
+      this._noticeShown = null;
+    }
     const unrated = data.log.filter((f) => !f.feedback).length;
     const enabled = data.detectors.filter((d) => d.enabled).length;
-    const banner = data.shadow_mode
-      ? `<div class="banner shadow"><ha-icon icon="mdi:eye-outline"></ha-icon>
-           <div><b>${escapeHtml(this._t("shadowOn"))}</b><br>${escapeHtml(this._t("shadowOnText"))}</div></div>`
-      : `<div class="banner live"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>
-           <div><b>${escapeHtml(this._t("shadowOff"))}</b></div></div>`;
+    const recipients = data.delivery?.recipients || [];
+    let banner;
+    if (data.shadow_mode) {
+      banner = `<div class="banner shadow"><ha-icon icon="mdi:eye-outline"></ha-icon>
+           <div><b>${escapeHtml(this._t("shadowOn"))}</b><br>${escapeHtml(this._t("shadowOnText"))}
+           <br><span class="hint">${escapeHtml(this._t("shadowHowTo"))}</span></div></div>`;
+    } else if (!recipients.length) {
+      banner = `<div class="banner shadow"><ha-icon icon="mdi:bell-off-outline"></ha-icon>
+           <div><b>${escapeHtml(this._t("shadowOff"))}</b><br>${escapeHtml(this._t("noRecipients"))}
+           <br><button class="link inline" data-action="options">${escapeHtml(this._t("addRecipient"))}</button></div></div>`;
+    } else {
+      banner = `<div class="banner live"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>
+           <div><b>${escapeHtml(this._t("shadowOff"))}</b><br>${escapeHtml(this._t("liveText"))}
+           ${escapeHtml(recipients.map((r) => r.name).join(", "))}</div></div>`;
+    }
     const tiles = [
       ["tileOpen", data.open.length, "open"],
       ["tileWeek", data.log.length, "log"],
@@ -465,7 +571,7 @@ class NudoroPanel extends HTMLElement {
           <div class="card-text">
             <div class="reason">${escapeHtml(this._reason(f))}</div>
             <div class="meta">${meta.map(escapeHtml).join(" · ")}</div>
-            <div class="meta">${escapeHtml(status)} · ${escapeHtml(this._time(f.detected_at))}${f.shadow ? ` · <span class="tag">${escapeHtml(this._t("shadow"))}</span>` : ""}</div>
+            <div class="meta">${escapeHtml(status)} · ${escapeHtml(this._time(f.detected_at))}${f.shadow ? ` · <span class="tag">${escapeHtml(this._t("shadow"))}</span>` : ""}${f.delivered ? ` · <span class="tag on">${escapeHtml(this._t("pushed"))}</span>` : ""}${f.in_digest ? ` · <span class="tag on">${escapeHtml(this._t("inDigest"))}</span>` : ""}</div>
           </div>
           <div class="score" title="Score">${score}</div>
         </div>
@@ -495,11 +601,59 @@ class NudoroPanel extends HTMLElement {
               <span><ha-icon icon="mdi:thumb-down-outline"></ha-icon> ${d.annoying}</span>
               <span>${escapeHtml(this._t("tileUnrated"))}: ${d.unrated}</span>
             </div>
+            ${d.id === "baseline" && d.enabled ? this._renderBaseline(data.baseline) : ""}
             ${rated ? `<div class="bar"><div class="bar-fill" style="width:${helpfulShare}%"></div></div>` : ""}
           </div>`;
       })
       .join("");
-    return `${cards}<button class="link" data-action="options">${escapeHtml(this._t("editDetectors"))}</button>`;
+    return `${cards}<button class="link" data-action="options">${escapeHtml(this._t("editDetectors"))}</button>
+      ${this._renderDelivery(data)}`;
+  }
+
+  _renderBaseline(baseline) {
+    if (!baseline) {
+      return "";
+    }
+    if (!baseline.available) {
+      return `<div class="meta">${escapeHtml(this._t("baselineNoRecorder"))}</div>`;
+    }
+    return `<div class="stats">
+        <span><b>${baseline.watched}</b> ${escapeHtml(this._t("baselineWatched"))}</span>
+        <span>${baseline.ready} ${escapeHtml(this._t("baselineReady"))}</span>
+        <span>${baseline.learning} ${escapeHtml(this._t("baselineLearning"))}</span>
+      </div>`;
+  }
+
+  _renderDelivery(data) {
+    const delivery = data.delivery;
+    if (!delivery) {
+      return "";
+    }
+    const people = delivery.recipients.length
+      ? delivery.recipients
+          .map(
+            (r) => `<div class="row"><ha-icon icon="mdi:cellphone"></ha-icon>
+              <span class="grow">${escapeHtml(r.name)}${r.admin ? ` <span class="tag on">${escapeHtml(this._t("admin"))}</span>` : ""}
+              <span class="meta">${escapeHtml(r.admin ? "" : r.categories.map((c) => CATEGORIES[this._lang][c] || c).join(", "))}</span></span>
+              <span class="meta">${r.sent_today} ${escapeHtml(this._t("sentToday"))}</span></div>`,
+          )
+          .join("")
+      : `<div class="meta">${escapeHtml(this._t("noRecipients"))}</div>`;
+    const facts = [
+      `${this._t("quietHours")}: ${delivery.quiet_start}–${delivery.quiet_end}`,
+      `${this._t("digestAt")} ${delivery.digest_time}`,
+      `${this._t("budget")}: ${delivery.daily_budget}`,
+    ];
+    if (delivery.last_digest) {
+      facts.push(`${this._t("lastDigest")}: ${this._time(delivery.last_digest)}`);
+    }
+    const canSend = !delivery.shadow_mode && delivery.recipients.length;
+    return `<h3 class="section">${escapeHtml(this._t("delivery"))}</h3>
+      <div class="card">${people}
+        <div class="meta facts">${facts.map(escapeHtml).join(" · ")}</div>
+        ${canSend ? `<div class="actions"><button class="chip" data-action="send-digest">
+          <ha-icon icon="mdi:email-fast-outline"></ha-icon>${escapeHtml(this._t("sendDigest"))}</button></div>` : ""}
+      </div>`;
   }
 
   _renderFooter(data) {
@@ -538,7 +692,14 @@ const STYLES = `
     top: 0;
     z-index: 2;
   }
-  .main-title { flex: 1; font-size: 20px; margin-left: 12px; }
+  .main-title { flex: 1; font-size: 20px; margin-left: 8px; }
+  .logo { width: 28px; height: 28px; margin-left: 4px; border-radius: 7px; }
+  .hint { font-size: 13px; opacity: 0.85; }
+  .section { font-size: 16px; font-weight: 500; margin: 24px 4px 8px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .row .grow { flex: 1; }
+  .facts { margin-top: 8px; }
+  .link.inline { padding: 4px 0; margin: 0; }
   .subtitle { font-size: 13px; opacity: 0.8; margin-left: 8px; }
   .icon-button {
     background: none; border: none; color: inherit; cursor: pointer;
