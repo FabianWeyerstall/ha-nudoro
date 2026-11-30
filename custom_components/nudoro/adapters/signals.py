@@ -1,0 +1,93 @@
+"""Read Home Assistant state into the core's snapshot and weather inputs."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import logging
+from typing import Any, Final
+
+from homeassistant.const import ATTR_DEVICE_CLASS
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+)
+
+from ..core.snapshot import EntitySnapshot, HouseSnapshot
+from ..core.weather import rain_expected_in
+
+_LOGGER = logging.getLogger(__name__)
+
+# Domains whose entities can matter to a detector.
+WATCHED_DOMAINS: Final = ("binary_sensor", "sensor", "cover", "person", "lock")
+# In these domains only entities with a device class are useful.
+_NEEDS_DEVICE_CLASS: Final = frozenset({"binary_sensor", "sensor", "cover"})
+
+
+def build_snapshot(
+    hass: HomeAssistant, now: datetime, rain_in: timedelta | None
+) -> HouseSnapshot:
+    """Build the core's snapshot from the state machine and registries."""
+    entity_registry = er.async_get(hass)
+    device_registry = dr.async_get(hass)
+    area_registry = ar.async_get(hass)
+    entities: list[EntitySnapshot] = []
+    for state in hass.states.async_all(WATCHED_DOMAINS):
+        device_class = state.attributes.get(ATTR_DEVICE_CLASS)
+        if state.domain in _NEEDS_DEVICE_CLASS and device_class is None:
+            continue
+        labels: set[str] = set()
+        area_id: str | None = None
+        if (entry := entity_registry.async_get(state.entity_id)) is not None:
+            labels |= entry.labels
+            area_id = entry.area_id
+            if entry.device_id and (
+                device := device_registry.async_get(entry.device_id)
+            ):
+                labels |= device.labels
+                area_id = area_id or device.area_id
+        area = area_registry.async_get_area(area_id) if area_id else None
+        entities.append(
+            EntitySnapshot(
+                entity_id=state.entity_id,
+                state=state.state,
+                last_changed=state.last_changed,
+                name=state.name,
+                device_class=device_class,
+                area=area.name if area else None,
+                labels=frozenset(labels),
+            )
+        )
+    return HouseSnapshot(now=now, entities=tuple(entities), rain_expected_in=rain_in)
+
+
+async def async_rain_expected_in(
+    hass: HomeAssistant, weather_entity: str, now: datetime
+) -> timedelta | None:
+    """Ask the weather entity for its hourly forecast and read the rain from it.
+
+    Any problem with the weather entity means "no rain known", never an error:
+    the rain detector then simply stays quiet.
+    """
+    state = hass.states.get(weather_entity)
+    if state is None:
+        return None
+    forecast: list[dict[str, Any]] = []
+    try:
+        response = await hass.services.async_call(
+            "weather",
+            "get_forecasts",
+            {"entity_id": weather_entity, "type": "hourly"},
+            blocking=True,
+            return_response=True,
+        )
+    except HomeAssistantError as err:
+        _LOGGER.debug("No hourly forecast from %s: %s", weather_entity, err)
+    else:
+        entity_response = (response or {}).get(weather_entity) or {}
+        if isinstance(entity_response, dict):
+            raw = entity_response.get("forecast") or []
+            forecast = [item for item in raw if isinstance(item, dict)]
+    return rain_expected_in(forecast, now, current_condition=state.state)
