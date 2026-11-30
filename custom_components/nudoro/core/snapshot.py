@@ -28,6 +28,11 @@ class EntitySnapshot:
     device_class: str | None = None
     area: str | None = None
     labels: frozenset[str] = field(default_factory=frozenset)
+    device_id: str | None = None
+    device_name: str | None = None
+    # The integration that provides the entity, for example "zha".
+    platform: str | None = None
+    unit: str | None = None
 
     @property
     def domain(self) -> str:
@@ -38,6 +43,15 @@ class EntitySnapshot:
     def display_name(self) -> str:
         """Return the friendly name, falling back to the entity ID."""
         return self.name or self.entity_id
+
+    @property
+    def owner_name(self) -> str:
+        """Return the device's name, falling back to the entity's name.
+
+        "Key ring" reads better than "Key ring Battery low" in a hint about
+        the device as a whole.
+        """
+        return self.device_name or self.display_name
 
     @property
     def available(self) -> bool:
@@ -82,6 +96,12 @@ class HouseSnapshot:
             and IGNORE_LABEL not in entity.labels
             and (class_set is None or entity.device_class in class_set)
         ]
+
+    def device_entities(self, device_id: str | None) -> list[EntitySnapshot]:
+        """Return all entities of a device (none if the device is unknown)."""
+        if device_id is None:
+            return []
+        return [entity for entity in self.entities if entity.device_id == device_id]
 
     @property
     def persons(self) -> list[EntitySnapshot]:

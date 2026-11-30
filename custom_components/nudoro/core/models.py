@@ -102,6 +102,14 @@ class Finding:
     tier: DeliveryTier | None = None
     # True when the finding was only recorded because shadow mode was on.
     shadow: bool = False
+    # A person's verdict: was this worth telling? Also set in shadow mode,
+    # where it rates what Nudoro would have said.
+    feedback: FeedbackKind | None = None
+    feedback_at: datetime | None = None
+    # "Got it": hidden until the situation ends, never reported again for it.
+    acknowledged_at: datetime | None = None
+    # "Later": hidden until this time.
+    snoozed_until: datetime | None = None
     detected_at: datetime = field(default_factory=utcnow)
     history: list[tuple[datetime, FindingStatus]] = field(default_factory=list)
 
@@ -117,6 +125,17 @@ class Finding:
                 raise ValueError(f"{name} must be between 0.0 and 1.0, got {value}")
         if not self.history:
             self.history.append((self.detected_at, self.status))
+
+    @property
+    def uid(self) -> str:
+        """Return an ID unique across all findings, also for repeats of a key."""
+        return f"{self.key}@{self.detected_at.isoformat()}"
+
+    def is_hidden(self, now: datetime) -> bool:
+        """Return whether a person put the finding aside for now."""
+        if self.acknowledged_at is not None:
+            return True
+        return self.snoozed_until is not None and self.snoozed_until > now
 
     @property
     def is_open(self) -> bool:

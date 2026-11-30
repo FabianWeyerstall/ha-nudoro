@@ -16,8 +16,9 @@ from custom_components.nudoro.core.detectors.openings import (
     open_openings,
 )
 from custom_components.nudoro.core.models import Category
+from custom_components.nudoro.core.snapshot import EntitySnapshot
 
-from .helpers import entity, snapshot
+from .helpers import NOW, entity, snapshot
 
 NONE: frozenset[str] = frozenset()
 
@@ -223,3 +224,152 @@ def test_build_detectors_respects_selection_and_order() -> None:
     built = build_detectors(["unavailable", "window_rain"])
     assert [d.id for d in built] == ["window_rain", "unavailable"]
     assert [d.id for d in build_detectors(DETECTOR_IDS)] == list(DETECTOR_IDS)
+
+
+class TestRechargeableBatteries:
+    """Real cases from the first test run: what is and is not a finding."""
+
+    def test_home_battery_storage_is_not_a_finding(self) -> None:
+        """An empty home battery at night is normal (state of charge in name)."""
+        snap = snapshot(
+            entity(
+                "sensor.gosungrow_virtual_5297167_14_1_1_p13141",
+                "0",
+                device_class="battery",
+                name="Energy Storage System1 - Battery level (SOC)",
+                unit="%",
+                device_id="storage",
+                platform="mqtt",
+            )
+        )
+        assert BatteryLowDetector().evaluate(snap, NONE) == []
+
+    def test_device_with_power_sensor_is_charged(self) -> None:
+        """A battery on a device that also measures power is energy storage."""
+        snap = snapshot(
+            entity(
+                "sensor.storage_battery",
+                "3",
+                device_class="battery",
+                unit="%",
+                device_id="inverter",
+            ),
+            entity(
+                "sensor.storage_power",
+                "-250",
+                device_class="power",
+                unit="W",
+                device_id="inverter",
+            ),
+        )
+        assert BatteryLowDetector().evaluate(snap, NONE) == []
+
+    def test_phones_and_watches_are_not_findings(self) -> None:
+        """Companion app batteries (phones, watches) are charged daily."""
+        snap = snapshot(
+            entity(
+                "sensor.ina_io_series_8_battery",
+                "0",
+                device_class="battery",
+                unit="%",
+                platform="mobile_app",
+            )
+        )
+        assert BatteryLowDetector().evaluate(snap, NONE) == []
+
+    def test_charging_flag_marks_rechargeable(self) -> None:
+        """A device with a charging sensor gets charged, not new cells."""
+        snap = snapshot(
+            entity(
+                "sensor.vacuum_battery",
+                "5",
+                device_class="battery",
+                unit="%",
+                device_id="vacuum",
+            ),
+            entity(
+                "binary_sensor.vacuum_charging",
+                "off",
+                device_class="battery_charging",
+                device_id="vacuum",
+            ),
+        )
+        assert BatteryLowDetector().evaluate(snap, NONE) == []
+
+    def test_zigbee_remote_and_key_tracker_are_findings(self) -> None:
+        """Coin cells in a remote and a key tracker are worth a finding."""
+        snap = snapshot(
+            entity(
+                "sensor.lumi_lumi_remote_b486opcn01_battery",
+                "0",
+                device_class="battery",
+                unit="%",
+                device_id="remote",
+                platform="zha",
+            ),
+            entity(
+                "binary_sensor.fabian_schlusselbund_fabian_battery_low",
+                "on",
+                device_class="battery",
+                device_id="keys",
+            ),
+        )
+        assert sorted(keys(BatteryLowDetector().evaluate(snap, NONE))) == [
+            "battery_low:binary_sensor.fabian_schlusselbund_fabian_battery_low",
+            "battery_low:sensor.lumi_lumi_remote_b486opcn01_battery",
+        ]
+
+    def test_one_finding_per_device(self) -> None:
+        """Two low batteries and a low flag on one device give one finding."""
+        snap = snapshot(
+            entity("sensor.a", "10", device_class="battery", device_id="d"),
+            entity("sensor.b", "4", device_class="battery", device_id="d"),
+            entity("binary_sensor.c", "on", device_class="battery", device_id="d"),
+        )
+        assert keys(BatteryLowDetector().evaluate(snap, NONE)) == [
+            "battery_low:sensor.b"
+        ]
+
+    def test_voltage_readings_are_ignored(self) -> None:
+        """A battery sensor in volts is no percentage."""
+        snap = snapshot(entity("sensor.cell", "2.9", device_class="battery", unit="V"))
+        assert BatteryLowDetector().evaluate(snap, NONE) == []
+
+
+def test_unavailable_skips_phones_and_battery_sensors() -> None:
+    """Phones drop out all the time; battery sensors are not watched at all."""
+    since = timedelta(hours=12)
+    snap = snapshot(
+        entity(
+            "binary_sensor.phone_door",
+            "unavailable",
+            device_class="door",
+            platform="mobile_app",
+            since=since,
+        ),
+        entity(
+            "sensor.tracker_battery",
+            "unavailable",
+            device_class="battery",
+            since=since,
+        ),
+    )
+    assert UnavailableDetector().evaluate(snap, NONE) == []
+
+
+def test_battery_hint_names_the_device() -> None:
+    """The hint says "Key ring", not "Key ring Battery low"."""
+    snap = snapshot(
+        EntitySnapshot(
+            entity_id="binary_sensor.keys_battery_low",
+            state="on",
+            last_changed=NOW,
+            name="Key ring Battery low",
+            device_class="battery",
+            device_id="keys",
+            device_name="Key ring",
+        )
+    )
+    [finding] = BatteryLowDetector().evaluate(snap, NONE)
+    assert finding.reason == "Key ring reports a low battery"
+    assert finding.reason_data["entity"] == "Key ring"

@@ -39,15 +39,19 @@ def entity_finding(
     urgency: float,
     importance: float,
     detected_at: datetime,
+    name: str | None = None,
 ) -> Finding:
-    """Build a finding about one entity, keyed by detector and entity."""
+    """Build a finding about one entity, keyed by detector and entity.
+
+    ``name`` is what the hint calls the thing; it defaults to the entity's name.
+    """
     return Finding(
         key=f"{detector_id}:{entity.entity_id}",
         detector=detector_id,
         category=category,
         reason=reason,
         reason_key=detector_id,
-        reason_data={"entity": entity.display_name, **reason_data},
+        reason_data={"entity": name or entity.display_name, **reason_data},
         urgency=min(max(urgency, 0.0), 1.0),
         importance=min(max(importance, 0.0), 1.0),
         areas=(entity.area,) if entity.area else (),
