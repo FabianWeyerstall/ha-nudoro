@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Work out the tag
         id: tag
@@ -50,3 +52,35 @@ jobs:
             args+=(--prerelease)
           fi
           gh release create "$TAG" "${args[@]}"
+
+      - name: Say whether a restart is needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # Only the panel changed (plus the version number): a browser
+          # reload is enough. Anything else in the integration: restart.
+          prev=$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || true)
+          restart=yes
+          if [ -n "$prev" ]; then
+            changed=$(git diff --name-only "$prev" "$GITHUB_SHA" -- custom_components/nudoro \
+              | grep -v '^custom_components/nudoro/frontend/' || true)
+            other=$(git diff "$prev" "$GITHUB_SHA" -- custom_components/nudoro/manifest.json \
+              | grep '^[+-] ' | grep -v '"version"' || true)
+            if { [ -z "$changed" ] || [ "$changed" = "custom_components/nudoro/manifest.json" ]; } && [ -z "$other" ]; then
+              restart=no
+            fi
+          fi
+          if [ "$restart" = no ]; then
+            note="**Kein Neustart nötig:** Nur das Panel hat sich geändert. Nach dem Update den Browser neu laden.
+          **No restart needed:** only the panel changed. Reload the browser after updating."
+          else
+            note="**Neustart nötig:** Nach dem Update Home Assistant neu starten.
+          **Restart needed:** restart Home Assistant after updating."
+          fi
+          body=$(gh release view "$TAG" --json body --jq .body)
+          case "$body" in
+            *"Neustart nötig"*) echo "Note already there." ;;
+            *) gh release edit "$TAG" --notes "$(printf '%s\n\n%s' "$note" "$body")" ;;
+          esac
+          echo "Restart needed: $restart"
