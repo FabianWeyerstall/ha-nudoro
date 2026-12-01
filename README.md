@@ -63,7 +63,14 @@ mute them all. Nudoro sits between the data and your attention:
 | Household | **Daily run missing**: something that must run every day (pool pump) stayed off for 26 h | Chosen in the options |
 | Device health | **Battery low**: a replaceable battery below 15 %, one finding per device | Rechargeables (phones, home batteries) stay out |
 | Device health | **Not reporting**: a contact, safety, climate sensor, cover or lock unavailable for 6 h | Availability |
+| Device health | **Integration down**: many devices of one integration (Zigbee, Z-Wave, MQTT, Shelly …) unavailable together for 15 min: **one** finding naming the likely cause (coordinator, bridge, broker, network) instead of one per device | Availability and integration of every device |
 | Device health | **Sensor stuck**: a battery thermometer stays available but sends nothing for 12 h | Last report time |
+
+> **Not a certified safety system.** Nudoro passes on what your smoke, CO,
+> gas and water sensors report, but it depends on Home Assistant, your
+> network, the integrations and your phone. Keep certified detectors with
+> their own alarm sound (smoke and CO detectors to EN 14604 / EN 50291), and
+> do not rely on Nudoro alone where lives or property are at stake.
 
 The panel's **"Watched automatically"** overview shows what Nudoro found in
 your home: how many windows, detectors, thermostats, meters and so on, which
@@ -251,6 +258,8 @@ Companion App: pull down on the panel, or close and reopen the app).
   automatically and can only be confirmed in the app, never by voice. Other
   dangerous devices (oven, fan heater) will get their own list in the panel
   with that feature; there is nothing to set up for it now.
+- **Not a certified safety system.** Alarms are passed on as fast as
+  possible, but certified detectors with their own siren stay essential.
 - **Local first.** Your data stays in Home Assistant.
 
 ## Development
@@ -333,7 +342,15 @@ Daten und deiner Aufmerksamkeit:
 | Haushalt | **Täglicher Lauf blieb aus**: was täglich laufen muss (Poolpumpe), war 26 h aus | In den Optionen gewählt |
 | Gerätezustand | **Batterie schwach**: Wechselbatterie unter 15 %, ein Befund pro Gerät | Akkus (Handys, Hausspeicher) bleiben draußen |
 | Gerätezustand | **Meldet sich nicht**: Kontakt-, Sicherheits-, Klimasensor, Abdeckung oder Schloss 6 h nicht erreichbar | Verfügbarkeit |
+| Gerätezustand | **Integration ausgefallen**: viele Geräte einer Integration (Zigbee, Z-Wave, MQTT, Shelly …) seit 15 min gleichzeitig nicht erreichbar: **ein** Befund mit der vermutlichen Ursache (Koordinator, Bridge, Broker, Netzwerk) statt einer pro Gerät | Verfügbarkeit und Integration jedes Geräts |
 | Gerätezustand | **Sensor hängt**: Batterie-Thermometer ist erreichbar, sendet aber 12 h nichts | Zeit der letzten Meldung |
+
+> **Kein zertifiziertes Sicherheitssystem.** Nudoro gibt weiter, was deine
+> Rauch-, CO-, Gas- und Wassermelder melden, hängt dabei aber von Home
+> Assistant, deinem Netzwerk, den Integrationen und deinem Handy ab. Behalte
+> zertifizierte Melder mit eigenem Alarmton (Rauch- und CO-Melder nach
+> EN 14604 / EN 50291) und verlass dich dort, wo es um Leben oder Eigentum
+> geht, nicht allein auf Nudoro.
 
 Im Panel zeigt **„Automatisch beobachtet“**, was Nudoro bei dir gefunden hat:
 wie viele Fenster, Melder, Thermostate, Zähler und so weiter, welches
@@ -537,6 +554,9 @@ Companion App: im Panel nach unten ziehen oder die App schließen und wieder
   Sprache. Weitere gefährliche Geräte (Backofen, Heizlüfter) bekommen mit
   dieser Funktion eine eigene Liste im Panel; jetzt ist dafür nichts
   einzurichten.
+- **Kein zertifiziertes Sicherheitssystem.** Alarme gibt Nudoro so schnell
+  wie möglich weiter, zertifizierte Melder mit eigener Sirene bleiben trotzdem
+  unverzichtbar.
 - **Lokal zuerst.** Deine Daten bleiben in Home Assistant.
 
 ## License
