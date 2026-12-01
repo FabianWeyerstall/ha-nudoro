@@ -21,6 +21,19 @@ CONF_QUIET_START: Final = "quiet_start"
 CONF_QUIET_END: Final = "quiet_end"
 CONF_DAILY_BUDGET: Final = "daily_budget"
 
+# Devices Nudoro should treat in a special way, chosen in the options instead
+# of labels. Each list works exactly like the matching label.
+CONF_OUTDOOR_ENTITY: Final = "outdoor_entity"
+CONF_DAILY_RUN_ENTITIES: Final = "daily_run_entities"
+CONF_APPLIANCE_ENTITIES: Final = "appliance_entities"
+CONF_COOLING_ENTITIES: Final = "cooling_entities"
+CONF_BASELINE_ENTITIES: Final = "baseline_entities"
+CONF_IGNORED_ENTITIES: Final = "ignored_entities"
+
+# Sections of the options form.
+SECTION_DELIVERY: Final = "delivery"
+SECTION_DEVICES: Final = "devices"
+
 # Recipients are config subentries of this type.
 SUBENTRY_RECIPIENT: Final = "recipient"
 CONF_NOTIFY_SERVICE: Final = "notify_service"

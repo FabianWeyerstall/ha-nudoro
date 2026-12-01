@@ -50,6 +50,7 @@ def build_snapshot(
     rain_in: timedelta | None,
     baselines: Mapping[str, BaselineReading] | None = None,
     outdoor_days: Mapping[date, float] | None = None,
+    extra_labels: Mapping[str, frozenset[str]] | None = None,
 ) -> HouseSnapshot:
     """Build the core's snapshot from the state machine and registries."""
     entity_registry = er.async_get(hass)
@@ -59,13 +60,15 @@ def build_snapshot(
     for state in hass.states.async_all(WATCHED_DOMAINS):
         device_class = state.attributes.get(ATTR_DEVICE_CLASS)
         entry = entity_registry.async_get(state.entity_id)
+        chosen = (extra_labels or {}).get(state.entity_id, frozenset())
         if (
             state.domain in _NEEDS_DEVICE_CLASS
             and device_class is None
+            and BASELINE_LABEL not in chosen
             and (entry is None or BASELINE_LABEL not in entry.labels)
         ):
             continue
-        labels: set[str] = set()
+        labels: set[str] = set(chosen)
         area_id: str | None = None
         device_id: str | None = None
         device_name: str | None = None

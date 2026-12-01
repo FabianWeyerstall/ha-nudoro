@@ -80,7 +80,16 @@ const STRINGS = {
     cov_daily_runs: "daily runs",
     cov_cooling: "fridges and freezers",
     outdoorFound: "Outdoor thermometer:",
-    outdoorMissing: "No outdoor thermometer found. Put the label nudoro_outdoor on one for weather-adjusted checks.",
+    outdoorSuggested: "Suggested outdoor thermometer:",
+    outdoorConfirmed: "confirmed",
+    outdoorMissing: "No outdoor thermometer found. Pick one so consumption can be checked against the weather:",
+    confirm: "Confirm",
+    chooseOther: "Choose another …",
+    noOutdoor: "None",
+    ignore: "Ignore device",
+    ignoreConfirm: "Really never look at it again?",
+    ignoredTitle: "Ignored:",
+    watchAgain: "watch again",
     weatherSensitive: "Follow the weather:",
     thermostatsNoArea: "thermostats without an area: assign areas so open windows can be matched",
   },
@@ -161,7 +170,16 @@ const STRINGS = {
     cov_daily_runs: "tägliche Läufe",
     cov_cooling: "Kühl- und Gefriergeräte",
     outdoorFound: "Außenthermometer:",
-    outdoorMissing: "Kein Außenthermometer gefunden. Mit dem Label nudoro_outdoor an einem Sensor werden Verbräuche wetterbereinigt geprüft.",
+    outdoorSuggested: "Vorschlag Außenthermometer:",
+    outdoorConfirmed: "bestätigt",
+    outdoorMissing: "Kein Außenthermometer gefunden. Wähle eines, damit Verbräuche wetterbereinigt geprüft werden:",
+    confirm: "Bestätigen",
+    chooseOther: "Anderes wählen …",
+    noOutdoor: "Keins",
+    ignore: "Gerät ignorieren",
+    ignoreConfirm: "Wirklich nie mehr beachten?",
+    ignoredTitle: "Ignoriert:",
+    watchAgain: "wieder beobachten",
     weatherSensitive: "Folgen dem Wetter:",
     thermostatsNoArea: "Thermostate ohne Bereich: Bereiche zuweisen, damit offene Fenster zugeordnet werden",
   },
@@ -360,6 +378,7 @@ class NudoroPanel extends HTMLElement {
     this._error = null;
     this._busy = new Set();
     this.shadowRoot.addEventListener("click", (event) => this._onClick(event));
+    this.shadowRoot.addEventListener("change", (event) => this._onChange(event));
   }
 
   set hass(hass) {
@@ -440,6 +459,25 @@ class NudoroPanel extends HTMLElement {
     await this._load();
   }
 
+  async _setOption(type, payload) {
+    try {
+      await this._hass.callWS({ type, ...payload });
+    } catch (err) {
+      this._error = err?.message || String(err);
+    }
+    // The integration reloads; give it a moment before reading again.
+    setTimeout(() => this._load(), 1500);
+  }
+
+  _onChange(event) {
+    const target = event.target.closest("[data-change]");
+    if (target?.dataset.change === "outdoor" && target.value !== "") {
+      this._setOption("nudoro/set_outdoor", {
+        entity_id: target.value === "-" ? null : target.value,
+      });
+    }
+  }
+
   _onClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) {
@@ -467,6 +505,18 @@ class NudoroPanel extends HTMLElement {
       this._act("nudoro/snooze", id, { minutes: 60 });
     } else if (action === "restore") {
       this._act("nudoro/restore", id);
+    } else if (action === "ignore") {
+      if (this._confirmIgnore !== id) {
+        this._confirmIgnore = id;
+        this._render();
+        return;
+      }
+      this._confirmIgnore = null;
+      this._setOption("nudoro/ignore", { entity_id: value });
+    } else if (action === "unignore") {
+      this._setOption("nudoro/ignore", { entity_id: value, ignore: false });
+    } else if (action === "confirm-outdoor") {
+      this._setOption("nudoro/set_outdoor", { entity_id: value });
     } else if (action === "send-digest") {
       this._sendDigest();
     } else if (action === "options") {
@@ -652,6 +702,13 @@ class NudoroPanel extends HTMLElement {
     } else if (mode === "hidden") {
       actions += action("restore", "mdi:eye-outline", "restore");
     }
+    const target = (f.entity_ids || [])[0];
+    if (target && mode !== "hidden") {
+      const asking = this._confirmIgnore === f.uid;
+      actions += `<button class="chip ${asking ? "selected annoying" : ""}" data-action="ignore"
+        data-id="${escapeHtml(f.uid)}" data-value="${escapeHtml(target)}">
+        <ha-icon icon="mdi:eye-off-outline"></ha-icon>${escapeHtml(this._t(asking ? "ignoreConfirm" : "ignore"))}</button>`;
+    }
     const score = f.score === null || f.score === undefined ? "" : Math.round(f.score * 100);
     return `
       <div class="card ${f.severity === "critical" ? "critical" : ""}">
@@ -708,12 +765,7 @@ class NudoroPanel extends HTMLElement {
       .filter((k) => cov[k])
       .map((k) => `<span class="cov"><b>${cov[k]}</b> ${escapeHtml(this._t(`cov_${k}`))}</span>`)
       .join("");
-    const notes = [];
-    notes.push(
-      cov.outdoor
-        ? `${escapeHtml(this._t("outdoorFound"))} <b>${escapeHtml(cov.outdoor)}</b>`
-        : escapeHtml(this._t("outdoorMissing")),
-    );
+    const notes = [this._renderOutdoor(cov)];
     if (cov.weather_sensitive?.length) {
       notes.push(`${escapeHtml(this._t("weatherSensitive"))} ${escapeHtml(cov.weather_sensitive.join(", "))}`);
     }
@@ -721,10 +773,42 @@ class NudoroPanel extends HTMLElement {
     if (noArea > 0) {
       notes.push(`${noArea} ${escapeHtml(this._t("thermostatsNoArea"))}`);
     }
+    if (cov.ignored?.length) {
+      const names = cov.ignored
+        .map(
+          (id) => `${escapeHtml(this._hass?.states?.[id]?.attributes?.friendly_name || id)}
+            <button class="link inline" data-action="unignore" data-value="${escapeHtml(id)}">${escapeHtml(this._t("watchAgain"))}</button>`,
+        )
+        .join(" · ");
+      notes.push(`${escapeHtml(this._t("ignoredTitle"))} ${names}`);
+    }
     return `<div class="card coverage"><div class="card-title">${escapeHtml(this._t("coverageTitle"))}</div>
       <div class="meta">${escapeHtml(this._t("coverageText"))}</div>
       <div class="covs">${items}</div>
       ${notes.map((n) => `<div class="meta">${n}</div>`).join("")}</div>`;
+  }
+
+  _renderOutdoor(cov) {
+    const candidates = cov.outdoor_candidates || [];
+    const options = [`<option value="">${escapeHtml(this._t("chooseOther"))}</option>`]
+      .concat(
+        candidates
+          .filter((c) => c.entity_id !== cov.outdoor_entity)
+          .map((c) => `<option value="${escapeHtml(c.entity_id)}">${escapeHtml(c.name)}</option>`),
+      )
+      .concat(cov.outdoor_confirmed ? [`<option value="-">${escapeHtml(this._t("noOutdoor"))}</option>`] : [])
+      .join("");
+    const select = candidates.length ? `<select class="pick" data-change="outdoor">${options}</select>` : "";
+    if (!cov.outdoor_entity) {
+      return `${escapeHtml(this._t("outdoorMissing"))} ${select}`;
+    }
+    const name = `<b>${escapeHtml(cov.outdoor || cov.outdoor_entity)}</b>`;
+    if (cov.outdoor_confirmed) {
+      return `${escapeHtml(this._t("outdoorFound"))} ${name} <span class="tag on">${escapeHtml(this._t("outdoorConfirmed"))}</span> ${select}`;
+    }
+    return `${escapeHtml(this._t("outdoorSuggested"))} ${name}
+      <button class="chip" data-action="confirm-outdoor" data-value="${escapeHtml(cov.outdoor_entity)}">
+      <ha-icon icon="mdi:check"></ha-icon>${escapeHtml(this._t("confirm"))}</button> ${select}`;
   }
 
   _renderBaseline(baseline) {
@@ -819,7 +903,9 @@ const STYLES = `
   .coverage .card-title { font-weight: 500; margin-bottom: 4px; }
   .covs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; }
   .cov { font-size: 14px; }
-  .coverage .meta { margin-top: 4px; }
+  .coverage .meta { margin-top: 6px; line-height: 2; }
+  .pick { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--divider-color);
+    background: var(--card-background-color); color: var(--primary-text-color); }
   .link.inline { padding: 4px 0; margin: 0; }
   .subtitle { font-size: 13px; opacity: 0.8; margin-left: 8px; }
   .icon-button {

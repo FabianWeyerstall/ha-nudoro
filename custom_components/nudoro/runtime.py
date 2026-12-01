@@ -35,11 +35,17 @@ from .const import (
     BASELINE_RECENT_MINUTE,
     BASELINE_STARTUP_DELAY,
     CONF_ADMIN,
+    CONF_APPLIANCE_ENTITIES,
+    CONF_BASELINE_ENTITIES,
     CONF_CATEGORIES,
+    CONF_COOLING_ENTITIES,
     CONF_DAILY_BUDGET,
+    CONF_DAILY_RUN_ENTITIES,
     CONF_DETECTORS,
     CONF_DIGEST_TIME,
+    CONF_IGNORED_ENTITIES,
     CONF_NOTIFY_SERVICE,
+    CONF_OUTDOOR_ENTITY,
     CONF_PERSON,
     CONF_QUIET_END,
     CONF_QUIET_START,
@@ -58,6 +64,7 @@ from .const import (
     WEATHER_REFRESH_INTERVAL,
     signal_updated,
 )
+from .core.baseline import BASELINE_LABEL, OUTDOOR_LABEL, is_outdoor_thermometer
 from .core.coverage import coverage
 from .core.delivery import (
     DEFAULT_DAILY_BUDGET,
@@ -70,10 +77,12 @@ from .core.delivery import (
     due_pushes,
 )
 from .core.detectors import DETECTOR_IDS, Detector, build_detectors
+from .core.detectors.household import APPLIANCE_LABEL, COOLING_LABEL, DAILY_RUN_LABEL
 from .core.engine import Engine
 from .core.lifecycle import can_transition, transition
 from .core.models import Category, FeedbackKind, Finding, FindingStatus
 from .core.policy import SafetyPolicy
+from .core.snapshot import IGNORE_LABEL
 from .core.store import FindingStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,6 +106,31 @@ def _parse_time(value: Any, default: time) -> time:
         except ValueError:
             pass
     return default
+
+
+# Device lists in the options and the labels they stand for.
+_OPTION_LABELS = {
+    CONF_DAILY_RUN_ENTITIES: DAILY_RUN_LABEL,
+    CONF_APPLIANCE_ENTITIES: APPLIANCE_LABEL,
+    CONF_COOLING_ENTITIES: COOLING_LABEL,
+    CONF_BASELINE_ENTITIES: BASELINE_LABEL,
+    CONF_IGNORED_ENTITIES: IGNORE_LABEL,
+}
+
+
+def labels_from_options(options: dict[str, Any]) -> dict[str, frozenset[str]]:
+    """Turn the device lists of the options into labels per entity.
+
+    Choosing a device in the options works exactly like putting the label on
+    it, so nobody has to touch labels, YAML or the developer tools.
+    """
+    labels: dict[str, set[str]] = {}
+    for key, label in _OPTION_LABELS.items():
+        for entity_id in options.get(key) or []:
+            labels.setdefault(entity_id, set()).add(label)
+    if outdoor := options.get(CONF_OUTDOOR_ENTITY):
+        labels.setdefault(outdoor, set()).add(OUTDOOR_LABEL)
+    return {entity_id: frozenset(found) for entity_id, found in labels.items()}
 
 
 def rules_from_options(options: dict[str, Any]) -> DeliveryRules:
@@ -126,7 +160,8 @@ class NudoroRuntime:
         self.policy = SafetyPolicy()
         self.store = FindingStore()
         self.engine = Engine(self.store, shadow_mode=self.shadow_mode)
-        self.baseline = BaselineSource(hass)
+        self.extra_labels = labels_from_options(options)
+        self.baseline = BaselineSource(hass, options.get(CONF_OUTDOOR_ENTITY))
         self.channel = PushChannel(hass)
         self.last_run: datetime | None = None
         self.last_digest: datetime | None = None
@@ -246,6 +281,7 @@ class NudoroRuntime:
             self.rain_expected_in,
             self.baseline.readings if self.baseline_enabled else None,
             self.baseline.outdoor_days if self.baseline_enabled else None,
+            self.extra_labels,
         )
         result = self.engine.run(snapshot, self.detectors)
         self.last_run = now
@@ -323,19 +359,61 @@ class NudoroRuntime:
 
     def coverage(self) -> dict[str, Any]:
         """Return what Nudoro watches in this home on its own."""
-        snapshot = build_snapshot(self.hass, dt_util.utcnow(), None)
+        snapshot = build_snapshot(
+            self.hass, dt_util.utcnow(), None, extra_labels=self.extra_labels
+        )
         result = coverage(snapshot)
-        outdoor = self.baseline.outdoor_entity
+        outdoor = self.baseline.configured_outdoor or self.baseline.outdoor_entity
+        if outdoor is None and (candidates := self.outdoor_candidates()):
+            outdoor = candidates[0]["entity_id"] if candidates[0]["suggested"] else None
         result["outdoor"] = (
             None
             if outdoor is None
             else (state.name if (state := self.hass.states.get(outdoor)) else outdoor)
+        )
+        result["outdoor_entity"] = outdoor
+        result["outdoor_confirmed"] = self.baseline.configured_outdoor is not None
+        result["outdoor_candidates"] = self.outdoor_candidates()
+        result["ignored"] = sorted(
+            entity_id
+            for entity_id, labels in self.extra_labels.items()
+            if IGNORE_LABEL in labels
         )
         result["weather_sensitive"] = [
             state.name if (state := self.hass.states.get(entity_id)) else entity_id
             for entity_id in self.baseline.status()["weather_sensitive"]
         ]
         return result
+
+    def outdoor_candidates(self) -> list[dict[str, Any]]:
+        """Return temperature sensors that could be the outdoor thermometer.
+
+        The ones that look like it come first and are marked as suggested.
+        """
+        snapshot = build_snapshot(self.hass, dt_util.utcnow(), None)
+        candidates = [
+            {
+                "entity_id": entity.entity_id,
+                "name": entity.display_name,
+                "suggested": is_outdoor_thermometer(entity),
+            }
+            for entity in snapshot.entities
+            if entity.domain == "sensor"
+            and entity.device_class == "temperature"
+            and entity.state_class == "measurement"
+        ]
+        candidates.sort(key=lambda item: (not item["suggested"], item["name"].lower()))
+        return candidates
+
+    def set_option(self, key: str, value: Any) -> None:
+        """Change one option from the panel; the entry reloads."""
+        options = dict(self.entry.options)
+        if value in (None, [], ""):
+            options.pop(key, None)
+        else:
+            options[key] = value
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
+        self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
 
     def delivery_status(self) -> dict[str, Any]:
         """Return a summary for the panel and diagnostics."""
@@ -463,7 +541,7 @@ class NudoroRuntime:
 
     async def _async_baseline_profiles(self, _now: datetime) -> None:
         now = dt_util.utcnow()
-        snapshot = build_snapshot(self.hass, now, None)
+        snapshot = build_snapshot(self.hass, now, None, extra_labels=self.extra_labels)
         await self.baseline.async_refresh_profiles(snapshot, now)
         await self.async_evaluate()
 

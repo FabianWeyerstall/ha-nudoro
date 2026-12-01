@@ -165,3 +165,64 @@ async def test_panel_registered_for_admins(hass: HomeAssistant) -> None:
 
         assert await hass.config_entries.async_unload(entry.entry_id)
         remove.assert_called_once_with(hass, PANEL_URL_PATH, warn_if_unknown=False)
+
+
+async def test_ignore_from_the_panel(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Ignoring a device in the panel closes its finding after the reload."""
+    entry = await setup_with_open_door(hass)
+    client = await hass_ws_client(hass)
+    response = await ws_call(client, type="nudoro/ignore", entity_id=DOOR)
+    assert response["result"] == {"ignored": [DOOR]}
+    await hass.async_block_till_done()
+    assert entry.options["ignored_entities"] == [DOOR]
+    assert entry.runtime_data.store.open_findings() == []
+    overview = (await ws_call(client, type="nudoro/overview"))["result"]
+    assert overview["coverage"]["ignored"] == [DOOR]
+
+    response = await ws_call(client, type="nudoro/ignore", entity_id=DOOR, ignore=False)
+    assert response["result"] == {"ignored": []}
+    await hass.async_block_till_done()
+    assert "ignored_entities" not in entry.options
+
+
+async def test_confirm_and_change_the_outdoor_thermometer(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The suggestion is shown, can be confirmed, swapped and reset."""
+    for entity_id, name in (
+        ("sensor.aussentemperatur", "Außentemperatur"),
+        ("sensor.garten_thermometer", "Garten"),
+    ):
+        hass.states.async_set(
+            entity_id,
+            "4",
+            {
+                "device_class": "temperature",
+                "state_class": "measurement",
+                "friendly_name": name,
+            },
+        )
+    entry = await setup_with_open_door(hass)
+    client = await hass_ws_client(hass)
+    coverage = (await ws_call(client, type="nudoro/overview"))["result"]["coverage"]
+    assert coverage["outdoor_entity"] == "sensor.aussentemperatur"
+    assert coverage["outdoor_confirmed"] is False
+    assert coverage["outdoor_candidates"][0]["entity_id"] == ("sensor.aussentemperatur")
+
+    await ws_call(
+        client, type="nudoro/set_outdoor", entity_id="sensor.garten_thermometer"
+    )
+    await hass.async_block_till_done()
+    coverage = (await ws_call(client, type="nudoro/overview"))["result"]["coverage"]
+    assert coverage["outdoor_entity"] == "sensor.garten_thermometer"
+    assert coverage["outdoor_confirmed"] is True
+    assert entry.options["outdoor_entity"] == "sensor.garten_thermometer"
+
+    response = await ws_call(client, type="nudoro/set_outdoor", entity_id="sensor.nope")
+    assert response["error"]["code"] == "not_found"
+
+    await ws_call(client, type="nudoro/set_outdoor", entity_id=None)
+    await hass.async_block_till_done()
+    assert "outdoor_entity" not in entry.options

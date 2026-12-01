@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import CONF_IGNORED_ENTITIES, CONF_OUTDOOR_ENTITY, DOMAIN
 from .core.detectors import DETECTOR_IDS
 from .core.models import FeedbackKind, Finding
 from .core.report import (
@@ -43,6 +43,8 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_snooze,
         ws_restore,
         ws_send_digest,
+        ws_set_outdoor,
+        ws_ignore,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.data[_REGISTERED] = True
@@ -214,3 +216,51 @@ async def ws_send_digest(
         connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
         return
     connection.send_result(msg["id"], {"sent": await runtime.async_send_digest()})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/set_outdoor",
+        vol.Optional("entity_id"): vol.Any(str, None),
+    }
+)
+@callback
+def ws_set_outdoor(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Confirm or change the outdoor thermometer (None: back to the suggestion)."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    entity_id = msg.get("entity_id")
+    if entity_id is not None and hass.states.get(entity_id) is None:
+        connection.send_error(msg["id"], "not_found", "Entity not found")
+        return
+    runtime.set_option(CONF_OUTDOOR_ENTITY, entity_id)
+    connection.send_result(msg["id"], {"outdoor_entity": entity_id})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/ignore",
+        vol.Required("entity_id"): str,
+        vol.Optional("ignore", default=True): bool,
+    }
+)
+@callback
+def ws_ignore(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Never look at an entity again, or look at it again."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    ignored = set(runtime.entry.options.get(CONF_IGNORED_ENTITIES) or [])
+    if msg["ignore"]:
+        ignored.add(msg["entity_id"])
+    else:
+        ignored.discard(msg["entity_id"])
+    runtime.set_option(CONF_IGNORED_ENTITIES, sorted(ignored))
+    connection.send_result(msg["id"], {"ignored": sorted(ignored)})
