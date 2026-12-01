@@ -38,11 +38,20 @@ def test_security_outranks_comfort() -> None:
 
 
 def test_repeats_score_lower() -> None:
-    """A situation reported twice recently gets a third of the attention."""
+    """Each repeat within a day costs 15 %, down to half at most."""
     finding = make_finding(urgency=0.8)
     fresh = score_finding(finding)
     repeated = score_finding(finding, ScoringContext(times_reported_recently=2))
-    assert repeated == pytest.approx(fresh / 3)
+    assert repeated == pytest.approx(fresh * 0.7)
+    many = score_finding(finding, ScoringContext(times_reported_recently=9))
+    assert many == pytest.approx(fresh * 0.5)
+
+
+def test_door_left_open_twice_still_pushes() -> None:
+    """A door open too long a second time in a day stays a push."""
+    door = make_finding(urgency=0.3, importance=0.7, category=Category.SECURITY)
+    again = score_finding(door, ScoringContext(times_reported_recently=1))
+    assert tier_for(again) is DeliveryTier.NEXT_MOMENT
 
 
 def test_annoying_feedback_dampens() -> None:

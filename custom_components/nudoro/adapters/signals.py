@@ -17,7 +17,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.util import dt as dt_util
 
-from ..core.baseline import BASELINE_LABEL, BaselineReading
+from ..core.baseline import BaselineReading
 from ..core.snapshot import EntitySnapshot, HouseSnapshot
 from ..core.weather import rain_expected_in
 
@@ -51,6 +51,8 @@ def build_snapshot(
     baselines: Mapping[str, BaselineReading] | None = None,
     outdoor_days: Mapping[date, float] | None = None,
     extra_labels: Mapping[str, frozenset[str]] | None = None,
+    *,
+    keep_all: bool = False,
 ) -> HouseSnapshot:
     """Build the core's snapshot from the state machine and registries."""
     entity_registry = er.async_get(hass)
@@ -62,11 +64,16 @@ def build_snapshot(
         entry = entity_registry.async_get(state.entity_id)
         chosen = (extra_labels or {}).get(state.entity_id, frozenset())
         if (
-            state.domain in _NEEDS_DEVICE_CLASS
+            not keep_all
+            and state.domain in _NEEDS_DEVICE_CLASS
             and device_class is None
-            and BASELINE_LABEL not in chosen
-            and (entry is None or BASELINE_LABEL not in entry.labels)
+            and not chosen
+            and (
+                entry is None
+                or not any(label.startswith("nudoro_") for label in entry.labels)
+            )
         ):
+            # Without a device class only devices chosen by hand count.
             continue
         labels: set[str] = set(chosen)
         area_id: str | None = None

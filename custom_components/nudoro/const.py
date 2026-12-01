@@ -29,6 +29,26 @@ CONF_APPLIANCE_ENTITIES: Final = "appliance_entities"
 CONF_COOLING_ENTITIES: Final = "cooling_entities"
 CONF_BASELINE_ENTITIES: Final = "baseline_entities"
 CONF_IGNORED_ENTITIES: Final = "ignored_entities"
+# Devices added by hand to groups Nudoro fills on its own (set in the panel).
+CONF_INCLUDE_ALARMS: Final = "include_alarms"
+CONF_INCLUDE_MOTION: Final = "include_motion"
+CONF_INCLUDE_OPENINGS: Final = "include_openings"
+# How long something may stay open before Nudoro says so, in minutes.
+CONF_WAIT_TIMES: Final = "wait_times"
+DEFAULT_WAIT_TIMES: Final = {
+    "window": 120,
+    "door": 15,
+    "garage": 15,
+    "heating_window": 10,
+}
+# Devices Nudoro found in the last days are marked as new in the panel.
+NEW_MEMBER_DAYS: Final = 7
+
+
+def exclude_option(group: str) -> str:
+    """Return the option that lists devices taken out of one group."""
+    return f"exclude_{group}"
+
 
 # Sections of the options form.
 SECTION_DELIVERY: Final = "delivery"

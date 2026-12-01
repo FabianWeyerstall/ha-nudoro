@@ -232,6 +232,8 @@ _UI: Final[Mapping[str, Mapping[str, str]]] = {
         "acknowledge": "Got it",
         "later": "Later",
         "nothing": "Nothing notable right now.",
+        "digest_nothing": "Nothing new, all is well.",
+        "digest_shadow": "Shadow mode is on: findings are not sent yet.",
         "open_intro": "Open findings:",
     },
     "de": {
@@ -243,6 +245,8 @@ _UI: Final[Mapping[str, Mapping[str, str]]] = {
         "acknowledge": "Abhaken",
         "later": "Später",
         "nothing": "Gerade gibt es nichts Bemerkenswertes.",
+        "digest_nothing": "Nichts Neues, alles in Ordnung.",
+        "digest_shadow": "Schattenmodus ist an: Befunde werden noch nicht gesendet.",
         "open_intro": "Offene Befunde:",
     },
 }

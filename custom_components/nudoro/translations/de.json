@@ -247,7 +247,7 @@
     },
     "send_digest": {
       "name": "Tagesbrief senden",
-      "description": "Schickt allen Empfängern jetzt ihren Tagesbrief."
+      "description": "Schickt allen Empfängern mit offenen Befunden jetzt ihren Tagesbrief. Wer nichts Neues hat, bekommt nichts. Zum Testen den Knopf „Tagesbrief jetzt senden“ nutzen: Er schickt immer eine Nachricht."
     }
   },
   "exceptions": {

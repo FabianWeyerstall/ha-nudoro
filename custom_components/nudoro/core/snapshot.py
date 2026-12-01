@@ -17,6 +17,17 @@ if TYPE_CHECKING:
 # Users put this label on entities Nudoro should never look at.
 IGNORE_LABEL: Final = "nudoro_ignore"
 
+
+def exclude_label(group: str) -> str:
+    """Return the label that takes an entity out of one group only."""
+    return f"nudoro_no_{group}"
+
+
+def is_excluded(entity: EntitySnapshot, group: str) -> bool:
+    """Return whether an entity is ignored, or taken out of this group."""
+    return IGNORE_LABEL in entity.labels or exclude_label(group) in entity.labels
+
+
 UNAVAILABLE_STATES: Final = frozenset({"unavailable", "unknown"})
 
 

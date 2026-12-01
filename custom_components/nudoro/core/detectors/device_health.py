@@ -8,7 +8,7 @@ import re
 from typing import Final
 
 from ..models import Category, Finding
-from ..snapshot import EntitySnapshot, HouseSnapshot
+from ..snapshot import EntitySnapshot, HouseSnapshot, is_excluded
 from .base import entity_finding
 
 # Integrations whose batteries belong to phones, watches and tablets.
@@ -61,6 +61,34 @@ _WATCHED_SENSOR_CLASSES: Final = frozenset({"temperature", "humidity"})
 _WATCHED_COVER_CLASSES: Final = frozenset({"garage", "gate", "door"})
 
 
+def battery_sensors(snapshot: HouseSnapshot) -> list[EntitySnapshot]:
+    """Return the battery sensors of replaceable batteries."""
+    return [
+        entity
+        for entity in snapshot.entities
+        if entity.domain in ("sensor", "binary_sensor")
+        and entity.device_class == "battery"
+        and not is_excluded(entity, "batteries")
+        and (entity.domain == "binary_sensor" or entity.unit in (None, "%"))
+        and not is_rechargeable(entity, snapshot)
+    ]
+
+
+def availability_watched(snapshot: HouseSnapshot) -> list[EntitySnapshot]:
+    """Return the devices that must keep reporting."""
+    return [
+        entity
+        for entity in (
+            *snapshot.relevant(["binary_sensor"], _WATCHED_BINARY_SENSOR_CLASSES),
+            *snapshot.relevant(["sensor"], _WATCHED_SENSOR_CLASSES),
+            *snapshot.relevant(["cover"], _WATCHED_COVER_CLASSES),
+            *snapshot.relevant(["lock"]),
+        )
+        if entity.platform not in RECHARGEABLE_PLATFORMS
+        and not is_excluded(entity, "availability")
+    ]
+
+
 @dataclass(frozen=True)
 class BatteryLowDetector:
     """A device's battery is running low."""
@@ -77,11 +105,9 @@ class BatteryLowDetector:
         """Report low replaceable batteries, at most one finding per device."""
         findings: list[Finding] = []
         lowest: dict[str, tuple[float, EntitySnapshot]] = {}
-        for entity in snapshot.relevant(["sensor"], ["battery"]):
-            level = entity.numeric
-            if level is None or entity.unit not in (None, "%"):
-                continue
-            if is_rechargeable(entity, snapshot):
+        batteries = battery_sensors(snapshot)
+        for entity in batteries:
+            if entity.domain != "sensor" or (level := entity.numeric) is None:
                 continue
             key = f"{self.id}:{entity.entity_id}"
             limit = self.threshold + (self.hysteresis if key in open_keys else 0.0)
@@ -107,8 +133,8 @@ class BatteryLowDetector:
         reported_devices = {
             entity.device_id for _, entity in lowest.values() if entity.device_id
         }
-        for entity in snapshot.relevant(["binary_sensor"], ["battery"]):
-            if entity.state != "on" or is_rechargeable(entity, snapshot):
+        for entity in batteries:
+            if entity.domain != "binary_sensor" or entity.state != "on":
                 continue
             if entity.device_id and entity.device_id in reported_devices:
                 continue
@@ -139,15 +165,9 @@ class UnavailableDetector:
         self, snapshot: HouseSnapshot, open_keys: frozenset[str]
     ) -> list[Finding]:
         """Report watched entities that have been unavailable past the threshold."""
-        watched = [
-            *snapshot.relevant(["binary_sensor"], _WATCHED_BINARY_SENSOR_CLASSES),
-            *snapshot.relevant(["sensor"], _WATCHED_SENSOR_CLASSES),
-            *snapshot.relevant(["cover"], _WATCHED_COVER_CLASSES),
-            *snapshot.relevant(["lock"]),
-        ]
         findings: list[Finding] = []
-        for entity in watched:
-            if entity.available or entity.platform in RECHARGEABLE_PLATFORMS:
+        for entity in availability_watched(snapshot):
+            if entity.available:
                 continue
             elapsed = entity.unchanged_for(snapshot.now)
             if elapsed < self.threshold:
@@ -196,6 +216,8 @@ class StaleDetector:
         """Return a finding for every stuck sensor."""
         findings: list[Finding] = []
         for entity in snapshot.relevant(["sensor"], _STALE_CLASSES):
+            if is_excluded(entity, "availability"):
+                continue
             if entity.state_class != "measurement" or not entity.available:
                 continue
             silent = entity.silent_for(snapshot.now)

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 import logging
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Final
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import EVENT_STATE_CHANGED
@@ -46,33 +48,46 @@ from .const import (
     CONF_DETECTORS,
     CONF_DIGEST_TIME,
     CONF_IGNORED_ENTITIES,
+    CONF_INCLUDE_ALARMS,
+    CONF_INCLUDE_MOTION,
+    CONF_INCLUDE_OPENINGS,
     CONF_NOTIFY_SERVICE,
     CONF_OUTDOOR_ENTITY,
     CONF_PERSON,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_SHADOW_MODE,
+    CONF_WAIT_TIMES,
     CONF_WEATHER_ENTITY,
     DEFAULT_SHADOW_MODE,
+    DEFAULT_WAIT_TIMES,
     EVALUATION_INTERVAL,
     EVENT_FINDING,
     EVENT_NOTIFICATION_ACTION,
     LATER_DELAY,
+    NEW_MEMBER_DAYS,
     SAVE_DELAY,
     STATE_CHANGE_COOLDOWN,
     STORAGE_KEY,
     STORAGE_VERSION,
     SUBENTRY_RECIPIENT,
     WEATHER_REFRESH_INTERVAL,
+    exclude_option,
     signal_updated,
 )
 from .core.baseline import (
     BASELINE_LABEL,
     OUTDOOR_LABEL,
-    baseline_aggregation,
     is_outdoor_thermometer,
 )
-from .core.coverage import coverage
+from .core.coverage import (
+    GROUPS,
+    INCLUDE_LABELS,
+    candidates,
+    coverage,
+    is_member,
+    members,
+)
 from .core.delivery import (
     DEFAULT_DAILY_BUDGET,
     DEFAULT_DIGEST_TIME,
@@ -88,14 +103,12 @@ from .core.detectors.household import (
     APPLIANCE_LABEL,
     COOLING_LABEL,
     DAILY_RUN_LABEL,
-    is_appliance,
-    is_cooling,
 )
 from .core.engine import Engine
 from .core.lifecycle import can_transition, transition
 from .core.models import Category, FeedbackKind, Finding, FindingStatus
 from .core.policy import SafetyPolicy
-from .core.snapshot import IGNORE_LABEL, EntitySnapshot
+from .core.snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot, exclude_label
 from .core.store import FindingStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,8 +134,18 @@ def _parse_time(value: Any, default: time) -> time:
     return default
 
 
-# Words that make a switch a likely "must run daily" candidate.
-_PUMP_WORDS = ("pump", "zirkulation", "circulation", "filter", "umwaelz", "umwälz")
+# How often Nudoro looks for devices that joined a group.
+MEMBER_CHECK_INTERVAL: Final = timedelta(hours=1)
+
+
+def wait_times(options: Mapping[str, Any]) -> dict[str, int]:
+    """Return the wait times in minutes, defaults filled in."""
+    custom = options.get(CONF_WAIT_TIMES) or {}
+    return {
+        key: int(custom.get(key, default))
+        for key, default in DEFAULT_WAIT_TIMES.items()
+    }
+
 
 # Device lists in the options and the labels they stand for.
 _OPTION_LABELS = {
@@ -134,16 +157,36 @@ _OPTION_LABELS = {
 }
 
 
+# Groups that take devices by hand, and the option that lists them.
+GROUP_INCLUDE_OPTIONS: Final = {
+    "alarms": CONF_INCLUDE_ALARMS,
+    "motion": CONF_INCLUDE_MOTION,
+    "openings": CONF_INCLUDE_OPENINGS,
+    "consumption": CONF_BASELINE_ENTITIES,
+    "climate": CONF_BASELINE_ENTITIES,
+    "appliances": CONF_APPLIANCE_ENTITIES,
+    "cooling": CONF_COOLING_ENTITIES,
+    "daily_runs": CONF_DAILY_RUN_ENTITIES,
+}
+
+
 def labels_from_options(options: dict[str, Any]) -> dict[str, frozenset[str]]:
     """Turn the device lists of the options into labels per entity.
 
-    Choosing a device in the options works exactly like putting the label on
-    it, so nobody has to touch labels, YAML or the developer tools.
+    Choosing a device in the options or the panel works exactly like putting
+    the label on it, so nobody has to touch labels, YAML or the developer
+    tools.
     """
     labels: dict[str, set[str]] = {}
     for key, label in _OPTION_LABELS.items():
         for entity_id in options.get(key) or []:
             labels.setdefault(entity_id, set()).add(label)
+    for group, key in GROUP_INCLUDE_OPTIONS.items():
+        for entity_id in options.get(key) or []:
+            labels.setdefault(entity_id, set()).add(INCLUDE_LABELS[group])
+    for group in GROUPS:
+        for entity_id in options.get(exclude_option(group)) or []:
+            labels.setdefault(entity_id, set()).add(exclude_label(group))
     if outdoor := options.get(CONF_OUTDOOR_ENTITY):
         labels.setdefault(outdoor, set()).add(OUTDOOR_LABEL)
     return {entity_id: frozenset(found) for entity_id, found in labels.items()}
@@ -170,7 +213,7 @@ class NudoroRuntime:
         self.shadow_mode: bool = options.get(CONF_SHADOW_MODE, DEFAULT_SHADOW_MODE)
         self.weather_entity: str | None = options.get(CONF_WEATHER_ENTITY)
         self.detectors: list[Detector] = build_detectors(
-            options.get(CONF_DETECTORS, DETECTOR_IDS)
+            options.get(CONF_DETECTORS, DETECTOR_IDS), wait_times(options)
         )
         self.rules = rules_from_options(options)
         self.policy = SafetyPolicy()
@@ -184,6 +227,10 @@ class NudoroRuntime:
         self.rain_expected_in: timedelta | None = None
         self._weather_checked_at: datetime | None = None
         self._sent: dict[str, tuple[date, int]] = {}
+        # When each device first showed up in each group; None until the
+        # first look, so a fresh install does not call everything new.
+        self._first_seen: dict[str, dict[str, str]] | None = None
+        self._members_checked_at: datetime | None = None
         self._storage: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._debouncer = Debouncer(
             hass,
@@ -239,6 +286,12 @@ class NudoroRuntime:
             self.engine.store = self.store
             self._restore_sent(data.get("sent", {}))
             self._restore_relearn(data.get("relearn", {}))
+            if isinstance(seen := data.get("first_seen"), dict):
+                self._first_seen = {
+                    str(group): {str(k): str(v) for k, v in found.items()}
+                    for group, found in seen.items()
+                    if isinstance(found, dict)
+                }
         hass = self.hass
         self._unsubscribers += [
             async_track_time_interval(
@@ -309,6 +362,11 @@ class NudoroRuntime:
             else frozenset(),
         )
         self.last_run = now
+        if (
+            self._members_checked_at is None
+            or now - self._members_checked_at >= MEMBER_CHECK_INTERVAL
+        ):
+            self._track_members(snapshot, now)
         changed = result.changed
         if result.changed:
             self.store.prune(now)
@@ -322,6 +380,31 @@ class NudoroRuntime:
         if changed:
             self._save_soon()
         async_dispatcher_send(self.hass, self.signal)
+
+    async def async_send_test_digest(
+        self, now: datetime | None = None
+    ) -> list[dict[str, Any]]:
+        """Send the daily brief now to everyone, even with nothing new.
+
+        This is the panel's button: it shows that messages arrive, also in
+        shadow mode. Returns per recipient whether sending worked.
+        """
+        now = now or dt_util.utcnow()
+        findings = self.store.open_findings()
+        results: list[dict[str, Any]] = []
+        for recipient in self.recipients:
+            items = [] if self.shadow_mode else digest_for(findings, recipient, now=now)
+            ok = await self.channel.async_digest(
+                recipient, items, shadow=self.shadow_mode
+            )
+            results.append({"name": recipient.name, "ok": ok})
+            if ok:
+                for finding in items:
+                    finding.digested_to = (*finding.digested_to, recipient.id)
+                    self._mark_delivered(finding, now)
+        if any(result["ok"] for result in results):
+            self.async_store_changed()
+        return results
 
     async def async_send_digest(self, now: datetime | None = None) -> int:
         """Send each recipient their daily brief. Return how many were sent.
@@ -406,12 +489,198 @@ class NudoroRuntime:
         finding.delivered_to = ()
         self.async_store_changed()
 
+    def _snapshot(self, *, keep_all: bool = False) -> HouseSnapshot:
+        return build_snapshot(
+            self.hass,
+            dt_util.utcnow(),
+            None,
+            extra_labels=self.extra_labels,
+            keep_all=keep_all,
+        )
+
+    def _track_members(self, snapshot: HouseSnapshot, now: datetime) -> None:
+        """Note when devices join a group, so the panel can mark them new."""
+        self._members_checked_at = now
+        first = self._first_seen is None
+        seen = self._first_seen or {}
+        changed = first
+        for group in GROUPS:
+            current = {entity.entity_id for entity, _ in members(snapshot, group)}
+            known = seen.setdefault(group, {})
+            for entity_id in current - known.keys():
+                # "" means: there from the start, not new.
+                known[entity_id] = "" if first else now.isoformat()
+                changed = True
+            for entity_id in known.keys() - current:
+                del known[entity_id]
+                changed = True
+        self._first_seen = seen
+        if changed:
+            self.async_store_changed()
+
+    def _is_new(self, group: str, entity_id: str, now: datetime) -> bool:
+        since = (self._first_seen or {}).get(group, {}).get(entity_id)
+        if not since or (when := dt_util.parse_datetime(since)) is None:
+            return False
+        return now - when < timedelta(days=NEW_MEMBER_DAYS)
+
+    def new_members(self, now: datetime | None = None) -> list[dict[str, Any]]:
+        """Return the devices Nudoro sorted in by itself in the last days."""
+        now = now or dt_util.utcnow()
+        found: dict[str, dict[str, Any]] = {}
+        for group in GROUPS:
+            for entity_id, since in (self._first_seen or {}).get(group, {}).items():
+                if not self._is_new(group, entity_id, now):
+                    continue
+                state = self.hass.states.get(entity_id)
+                item = found.setdefault(
+                    entity_id,
+                    {
+                        "entity_id": entity_id,
+                        "name": state.name if state else entity_id,
+                        "groups": [],
+                        "since": since,
+                    },
+                )
+                item["groups"].append(group)
+                item["since"] = min(item["since"], since)
+        return sorted(found.values(), key=lambda item: item["since"], reverse=True)
+
+    def group_details(self, group: str) -> dict[str, Any]:
+        """Return every device in a group with its room, plus what can change."""
+        now = dt_util.utcnow()
+        snapshot = self._snapshot(keep_all=True)
+        self._track_members(snapshot, now)
+        options = self.entry.options
+        added = set(options.get(GROUP_INCLUDE_OPTIONS.get(group, ""), None) or [])
+        removed = list(options.get(exclude_option(group)) or [])
+
+        def describe(entity_id: str, entity: EntitySnapshot | None) -> dict[str, Any]:
+            state = self.hass.states.get(entity_id)
+            return {
+                "entity_id": entity_id,
+                "name": entity.display_name
+                if entity
+                else (state.name if state else entity_id),
+                "area": entity.area if entity else None,
+            }
+
+        found = [
+            {
+                **describe(entity.entity_id, entity),
+                "detail": detail,
+                "added": entity.entity_id in added,
+                "new": self._is_new(group, entity.entity_id, now),
+                "available": entity.available,
+            }
+            for entity, detail in members(snapshot, group)
+        ]
+        found.sort(
+            key=lambda item: ((item["area"] or "~").lower(), item["name"].lower())
+        )
+        options_to_add = candidates(snapshot, group)
+        return {
+            "group": group,
+            "members": found,
+            "removed": [
+                describe(entity_id, snapshot.get(entity_id)) for entity_id in removed
+            ],
+            "candidates": None
+            if options_to_add is None
+            else sorted(
+                (
+                    {**describe(entity.entity_id, entity), "suggested": suggested}
+                    for entity, suggested in options_to_add
+                ),
+                key=lambda item: (not item["suggested"], item["name"].lower()),
+            ),
+            "wait_times": wait_times(options) if group == "openings" else None,
+        }
+
+    def change_group(self, group: str, entity_id: str, action: str) -> None:
+        """Take a device out of a group, put it back, or add it by hand."""
+        options = dict(self.entry.options)
+        exclude_key = exclude_option(group)
+        include_key = GROUP_INCLUDE_OPTIONS.get(group)
+        excluded = list(options.get(exclude_key) or [])
+        included = list(options.get(include_key) or []) if include_key else []
+        if action == "remove":
+            if entity_id in included:
+                included.remove(entity_id)
+            # Still recognised by itself? Then take it out for good.
+            snapshot = self._snapshot(keep_all=True)
+            if (entity := snapshot.get(entity_id)) is not None:
+                labels = set(entity.labels)
+                if include_key and not any(
+                    entity_id in (options.get(key) or [])
+                    for g, key in GROUP_INCLUDE_OPTIONS.items()
+                    if key == include_key and g != group
+                ):
+                    labels.discard(INCLUDE_LABELS[group])
+                if is_member(
+                    snapshot, group, replace(entity, labels=frozenset(labels))
+                ):
+                    excluded.append(entity_id)
+        elif action == "restore":
+            excluded = [e for e in excluded if e != entity_id]
+        elif action == "add":
+            excluded = [e for e in excluded if e != entity_id]
+            snapshot = self._snapshot(keep_all=True)
+            entity = snapshot.get(entity_id)
+            if include_key and (
+                entity is None
+                or not is_member(
+                    snapshot,
+                    group,
+                    replace(entity, labels=entity.labels - {exclude_label(group)}),
+                )
+            ):
+                included.append(entity_id)
+        changes: dict[str, Any] = {exclude_key: sorted(set(excluded))}
+        if include_key:
+            changes[include_key] = sorted(set(included))
+        self.set_options(changes, reload=False)
+        if group in ("consumption", "climate"):
+            self.hass.async_create_task(
+                self._async_baseline_profiles(dt_util.utcnow()), eager_start=False
+            )
+
+    def set_wait_times(self, waits: dict[str, int]) -> None:
+        """Change how long things may stay open before Nudoro says so."""
+        merged = {**wait_times(self.entry.options), **waits}
+        custom = {k: v for k, v in merged.items() if DEFAULT_WAIT_TIMES.get(k) != v}
+        self.set_options({CONF_WAIT_TIMES: custom}, reload=False)
+
+    def set_options(self, changes: dict[str, Any], *, reload: bool) -> None:
+        """Change options from the panel.
+
+        Device lists and wait times apply at once; everything else reloads
+        the entry.
+        """
+        options = dict(self.entry.options)
+        for key, value in changes.items():
+            if value in (None, [], "", {}):
+                options.pop(key, None)
+            else:
+                options[key] = value
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
+        if reload:
+            self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
+            return
+        self.extra_labels = labels_from_options(options)
+        waits = wait_times(options)
+        fresh = {
+            detector.id: detector
+            for detector in build_detectors(("open_too_long", "heating_window"), waits)
+        }
+        self.detectors = [fresh.get(d.id, d) for d in self.detectors]
+        self._debouncer.async_schedule_call()
+
     def coverage(self) -> dict[str, Any]:
         """Return what Nudoro watches in this home on its own."""
-        snapshot = build_snapshot(
-            self.hass, dt_util.utcnow(), None, extra_labels=self.extra_labels
-        )
+        snapshot = self._snapshot()
         result = coverage(snapshot)
+        result["new"] = self.new_members()
         outdoor = self.baseline.configured_outdoor or self.baseline.outdoor_entity
         if outdoor is None and (candidates := self.outdoor_candidates()):
             outdoor = candidates[0]["entity_id"] if candidates[0]["suggested"] else None
@@ -453,82 +722,6 @@ class NudoroRuntime:
         ]
         candidates.sort(key=lambda item: (not item["suggested"], item["name"].lower()))
         return candidates
-
-    def device_lists(self) -> dict[str, Any]:
-        """Return the special device lists with what can be added to each.
-
-        ``auto`` names what Nudoro already treats that way on its own, so the
-        lists only need what it cannot recognise.
-        """
-        snapshot = build_snapshot(self.hass, dt_util.utcnow(), None)
-        options = self.entry.options
-        names = {entity.entity_id: entity.display_name for entity in snapshot.entities}
-
-        def pick(
-            entities: list[EntitySnapshot], suggest: Any = None
-        ) -> list[dict[str, Any]]:
-            items = [
-                {
-                    "entity_id": entity.entity_id,
-                    "name": entity.display_name,
-                    "suggested": bool(suggest and suggest(entity)),
-                }
-                for entity in entities
-            ]
-            items.sort(key=lambda item: (not item["suggested"], item["name"].lower()))
-            return items
-
-        power = [
-            e
-            for e in snapshot.entities
-            if e.domain == "sensor" and e.device_class == "power"
-        ]
-        runners = [
-            e
-            for e in snapshot.entities
-            if e.domain in ("switch", "input_boolean", "fan")
-        ] + power
-        with_statistics = [
-            e
-            for e in snapshot.entities
-            if e.domain == "sensor"
-            and e.state_class is not None
-            and baseline_aggregation(e, snapshot) is None
-        ]
-        lists = {
-            CONF_DAILY_RUN_ENTITIES: (
-                runners,
-                lambda e: any(w in e.entity_id for w in _PUMP_WORDS),
-                [],
-            ),
-            CONF_APPLIANCE_ENTITIES: (
-                power,
-                None,
-                [e.display_name for e in power if is_appliance(e)],
-            ),
-            CONF_COOLING_ENTITIES: (
-                power,
-                None,
-                [e.display_name for e in power if is_cooling(e)],
-            ),
-            CONF_BASELINE_ENTITIES: (with_statistics, None, []),
-        }
-        result: dict[str, Any] = {}
-        for key, (candidates, suggest, auto) in lists.items():
-            chosen = list(options.get(key) or [])
-            result[key] = {
-                "selected": [
-                    {"entity_id": entity_id, "name": names.get(entity_id, entity_id)}
-                    for entity_id in chosen
-                ],
-                "candidates": [
-                    item
-                    for item in pick(candidates, suggest)
-                    if item["entity_id"] not in chosen
-                ],
-                "auto": sorted(auto),
-            }
-        return result
 
     def recipients_info(self) -> dict[str, Any]:
         """Return recipients and what can be chosen for a new one."""
@@ -699,6 +892,8 @@ class NudoroRuntime:
 
     def _data_to_store(self) -> dict[str, Any]:
         data = self.store.to_dict()
+        if self._first_seen is not None:
+            data["first_seen"] = self._first_seen
         data["relearn"] = {
             entity_id: since.isoformat()
             for entity_id, since in self.baseline.relearn_since.items()

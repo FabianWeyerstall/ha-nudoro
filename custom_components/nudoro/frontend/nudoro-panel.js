@@ -269,7 +269,7 @@ const STRINGS = {
     notLoaded: "Nudoro is not set up or not loaded.",
     min: "min",
     coverageTitle: "Watched automatically",
-    coverageText: "No labels, rules or YAML. This is what Nudoro found in your home.",
+    coverageText: "No labels, rules or YAML. This is what Nudoro found in your home. Tap a group to see every device with its room, take one out or add one.",
     cov_alarms: "safety detectors",
     cov_motion: "motion sensors",
     cov_openings: "windows, doors, gates",
@@ -312,19 +312,37 @@ const STRINGS = {
     remove: "Remove",
     removeConfirm: "Tap again to remove",
     edit: "Edit",
-    devicesTitle: "Special devices",
-    devicesText: "Nudoro finds most of this on its own. Add only what it does not recognise. Several per list.",
-    list_daily_run_entities: "Must run daily",
-    list_daily_run_entities_hint: "Pool pump & co.: a finding if it was off for 26 h.",
-    list_appliance_entities: "Appliances with a finish",
-    list_appliance_entities_hint: "Washer, dryer, dishwasher: a note when the programme is done.",
-    list_cooling_entities: "Fridges and freezers",
-    list_cooling_entities_hint: "A finding when the compressor no longer stops.",
-    list_baseline_entities: "Also watch normal values",
-    list_baseline_entities_hint: "Any other sensor with statistics, e.g. the freezer thermometer.",
-    alreadyFound: "Found by itself: {names}",
     addDevice: "+ Add device…",
     suggested: "suggested",
+    noArea: "No area",
+    badgeNew: "new",
+    badgeAdded: "added by you",
+    badgeOffline: "not reporting",
+    removeFromGroup: "Take out of this group",
+    removedTitle: "Taken out",
+    restore: "Put back",
+    groupEmpty: "Nothing found yet.",
+    newFound: "Found in the last 7 days: {names}",
+    waitTitle: "Report after (minutes)",
+    wait_window: "Window",
+    wait_door: "Door",
+    wait_garage: "Garage door, gate",
+    wait_heating_window: "Window while heating",
+    waitSaved: "Saved, applies at once.",
+    grp_alarms: "Leak, smoke, gas, CO and heat sensors. An alarm is critical: it reaches every admin at once, also at night.",
+    grp_motion: "Indoor motion. A finding if there is motion while nobody is home.",
+    grp_openings: "Windows, doors, gates. A finding if open too long, while nobody is home, or before rain.",
+    grp_batteries: "A finding when a battery drops below 15 %.",
+    grp_availability: "A finding when one of them is unavailable for 6 h or sends nothing for 12 h.",
+    grp_consumption: "Normal values per hour and weekday; a finding if consumption is far off.",
+    grp_climate: "Room temperature, humidity and CO₂ compared with their normal values.",
+    grp_thermostats: "Heating with a window open, heating that does not warm. Needs an area per thermostat.",
+    grp_appliances: "A note when the programme is done.",
+    grp_cooling: "A finding when the compressor no longer stops.",
+    grp_daily_runs: "A finding if one did not run for 26 h, e.g. the pool pump.",
+    kind_moisture: "water", kind_smoke: "smoke", kind_gas: "gas", kind_carbon_monoxide: "CO", kind_heat: "heat", kind_safety: "safety",
+    kind_window: "window", kind_door: "door", kind_garage: "gate",
+    kind_power: "power", kind_energy: "energy", kind_water: "water", kind_temperature: "temperature", kind_humidity: "humidity", kind_carbon_dioxide: "CO₂",
     relearning: "Learning anew: {names}",
     watchAgain: "watch again",
     baselineWatched: "{n} sensors watched",
@@ -346,8 +364,9 @@ const STRINGS = {
     budget: "Interruptions per day",
     lastDigest: "Last brief",
     sendDigest: "Send daily brief now",
-    digestSent: "Daily briefs sent:",
-    noRecipients: "No recipient yet. Add one on the integration page.",
+    digestSentTo: "Daily brief sent to:",
+    digestFailed: "✗ not delivered: check the phone or notify entity of that recipient.",
+    noRecipients: "No recipient yet. Tap “Add recipient”.",
   },
   de: {
     title: "Nudoro",
@@ -432,7 +451,7 @@ const STRINGS = {
     notLoaded: "Nudoro ist nicht eingerichtet oder nicht geladen.",
     min: "min",
     coverageTitle: "Automatisch beobachtet",
-    coverageText: "Ohne Labels, Regeln oder YAML. Das hat Nudoro bei dir gefunden.",
+    coverageText: "Ohne Labels, Regeln oder YAML. Das hat Nudoro bei dir gefunden. Tippe auf eine Gruppe: Dort siehst du jedes Gerät mit Raum und kannst eines herausnehmen oder hinzufügen.",
     cov_alarms: "Sicherheitsmelder",
     cov_motion: "Bewegungsmelder",
     cov_openings: "Fenster, Türen, Tore",
@@ -475,19 +494,37 @@ const STRINGS = {
     remove: "Entfernen",
     removeConfirm: "Nochmal tippen zum Entfernen",
     edit: "Bearbeiten",
-    devicesTitle: "Besondere Geräte",
-    devicesText: "Das meiste erkennt Nudoro selbst. Ergänze nur, was es nicht erkennt. Mehrere pro Liste.",
-    list_daily_run_entities: "Muss täglich laufen",
-    list_daily_run_entities_hint: "Poolpumpe & Co.: ein Befund, wenn sie 26 h aus war.",
-    list_appliance_entities: "Geräte mit „fertig“-Meldung",
-    list_appliance_entities_hint: "Waschmaschine, Trockner, Spülmaschine: Meldung, wenn das Programm fertig ist.",
-    list_cooling_entities: "Kühl- und Gefriergeräte",
-    list_cooling_entities_hint: "Ein Befund, wenn der Kompressor nicht mehr aufhört.",
-    list_baseline_entities: "Normalwerte auch beobachten für",
-    list_baseline_entities_hint: "Jeder andere Sensor mit Statistik, z. B. das Thermometer der Gefriertruhe.",
-    alreadyFound: "Schon selbst erkannt: {names}",
     addDevice: "+ Gerät hinzufügen …",
     suggested: "Vorschlag",
+    noArea: "Kein Bereich",
+    badgeNew: "neu",
+    badgeAdded: "von dir hinzugefügt",
+    badgeOffline: "meldet sich nicht",
+    removeFromGroup: "Aus dieser Gruppe nehmen",
+    removedTitle: "Herausgenommen",
+    restore: "Wieder aufnehmen",
+    groupEmpty: "Noch nichts gefunden.",
+    newFound: "In den letzten 7 Tagen neu erkannt: {names}",
+    waitTitle: "Melden nach (Minuten)",
+    wait_window: "Fenster",
+    wait_door: "Tür",
+    wait_garage: "Garagentor, Tor",
+    wait_heating_window: "Fenster beim Heizen",
+    waitSaved: "Gespeichert, gilt sofort.",
+    grp_alarms: "Wasser-, Rauch-, Gas-, CO- und Hitzemelder. Ein Alarm ist kritisch: Er geht sofort an alle Admins, auch nachts.",
+    grp_motion: "Bewegung im Haus. Ein Befund, wenn sich etwas bewegt, während niemand zu Hause ist.",
+    grp_openings: "Fenster, Türen, Tore. Ein Befund, wenn zu lange offen, wenn niemand zu Hause ist oder vor Regen.",
+    grp_batteries: "Ein Befund, wenn eine Batterie unter 15 % fällt.",
+    grp_availability: "Ein Befund, wenn eines davon 6 h nicht erreichbar ist oder 12 h nichts sendet.",
+    grp_consumption: "Normalwerte je Stunde und Wochentag; ein Befund, wenn der Verbrauch deutlich abweicht.",
+    grp_climate: "Raumtemperatur, Feuchte und CO₂ im Vergleich zu ihren Normalwerten.",
+    grp_thermostats: "Heizen bei offenem Fenster, Heizung, die nicht wärmt. Jedes Thermostat braucht einen Bereich.",
+    grp_appliances: "Eine Meldung, wenn das Programm fertig ist.",
+    grp_cooling: "Ein Befund, wenn der Kompressor nicht mehr aufhört.",
+    grp_daily_runs: "Ein Befund, wenn eines 26 h nicht lief, z. B. die Poolpumpe.",
+    kind_moisture: "Wasser", kind_smoke: "Rauch", kind_gas: "Gas", kind_carbon_monoxide: "CO", kind_heat: "Hitze", kind_safety: "Sicherheit",
+    kind_window: "Fenster", kind_door: "Tür", kind_garage: "Tor",
+    kind_power: "Leistung", kind_energy: "Energie", kind_water: "Wasser", kind_temperature: "Temperatur", kind_humidity: "Feuchte", kind_carbon_dioxide: "CO₂",
     relearning: "Lernt neu: {names}",
     watchAgain: "wieder beobachten",
     baselineWatched: "{n} Sensoren beobachtet",
@@ -509,8 +546,9 @@ const STRINGS = {
     budget: "Unterbrechungen pro Tag",
     lastDigest: "Letzter Brief",
     sendDigest: "Tagesbrief jetzt senden",
-    digestSent: "Tagesbriefe gesendet:",
-    noRecipients: "Noch kein Empfänger. Füge einen auf der Seite der Integration hinzu.",
+    digestSentTo: "Tagesbrief gesendet an:",
+    digestFailed: "✗ nicht zugestellt: Handy oder Benachrichtigungs-Entität dieses Empfängers prüfen.",
+    noRecipients: "Noch kein Empfänger. Tippe auf „Empfänger hinzufügen“.",
   },
 };
 
@@ -608,6 +646,8 @@ class NudoroPanel extends HTMLElement {
     this._menu = null;
     this._confirmIgnore = null;
     this._setup = null;
+    this._group = null;
+    this._groups = {};
     this._form = null;
     this._confirmRemove = null;
     this.shadowRoot.addEventListener("click", (event) => this._onClick(event));
@@ -690,14 +730,53 @@ class NudoroPanel extends HTMLElement {
 
   async _loadSetup() {
     try {
-      const [recipients, devices] = await Promise.all([
-        this._hass.callWS({ type: "nudoro/recipients" }),
-        this._hass.callWS({ type: "nudoro/devices" }),
-      ]);
-      this._setup = { ...recipients, devices };
+      this._setup = await this._hass.callWS({ type: "nudoro/recipients" });
     } catch (_) {
       // Older backend or reloading: the cards simply stay as they were.
     }
+  }
+
+  async _loadGroup(group) {
+    try {
+      this._groups[group] = await this._hass.callWS({ type: "nudoro/group", group });
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    this._render();
+  }
+
+  async _changeGroup(group, entityId, action) {
+    try {
+      this._groups[group] = await this._hass.callWS({ type: "nudoro/group_change", group, entity_id: entityId, action });
+      this._error = null;
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    await this._load();
+  }
+
+  async _saveWaits() {
+    const values = {};
+    for (const input of this.shadowRoot.querySelectorAll("[data-wait]")) {
+      const minutes = parseInt(input.value, 10);
+      if (Number.isFinite(minutes) && minutes > 0) {
+        values[input.dataset.wait] = minutes;
+      }
+    }
+    try {
+      const waits = await this._hass.callWS({ type: "nudoro/set_wait_times", ...values });
+      if (this._groups.openings) {
+        this._groups.openings.wait_times = waits;
+      }
+      this._notice = this._t("waitSaved");
+      setTimeout(() => {
+        this._notice = null;
+        this._render();
+      }, 5000);
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    this._render();
   }
 
   async _saveRecipient() {
@@ -735,61 +814,10 @@ class NudoroPanel extends HTMLElement {
     await this._load();
   }
 
-  async _setList(key, entityIds) {
-    const devices = this._setup?.devices;
-    if (devices?.[key]) {
-      // Show the change at once; the integration reloads in the background.
-      const all = [...devices[key].selected, ...devices[key].candidates];
-      devices[key].selected = entityIds.map((id) => all.find((e) => e.entity_id === id) || { entity_id: id, name: id });
-      devices[key].candidates = devices[key].candidates.filter((e) => !entityIds.includes(e.entity_id));
-      this._render();
-    }
-    await this._setOption("nudoro/set_list", { key, entity_ids: entityIds });
-  }
-
-  async _act(type, findingId, extra = {}) {
-    this._busy.add(findingId);
-    this._render();
-    try {
-      await this._hass.callWS({ type, finding_id: findingId, ...extra });
-    } catch (err) {
-      this._error = errorText(err);
-    } finally {
-      this._busy.delete(findingId);
-      await this._load();
-    }
-  }
-
-  async _sendDigest() {
-    try {
-      const result = await this._hass.callWS({ type: "nudoro/send_digest" });
-      this._notice = `${this._t("digestSent")} ${result.sent}`;
-      setTimeout(() => {
-        this._notice = null;
-        this._render();
-      }, 8000);
-    } catch (err) {
-      this._error = errorText(err);
-    }
-    await this._load();
-  }
-
-  async _setOption(type, payload) {
-    try {
-      await this._hass.callWS({ type, ...payload });
-    } catch (err) {
-      this._error = errorText(err);
-    }
-    // The integration reloads; give it a moment before reading again.
-    setTimeout(() => this._load(), 1500);
-  }
-
   _onChange(event) {
     const target = event.target.closest("[data-change]");
-    if (target?.dataset.change === "list-add" && target.value) {
-      const key = target.dataset.key;
-      const chosen = (this._setup?.devices?.[key]?.selected || []).map((e) => e.entity_id);
-      this._setList(key, [...chosen, target.value]);
+    if (target?.dataset.change === "group-add" && target.value) {
+      this._changeGroup(target.dataset.key, target.value, "add");
       return;
     }
     if (target?.dataset.change === "outdoor" && target.value !== "") {
@@ -901,10 +929,16 @@ class NudoroPanel extends HTMLElement {
       }
       this._confirmRemove = null;
       this._removeRecipient(id);
-    } else if (action === "list-remove") {
-      const key = target.dataset.key;
-      const chosen = (this._setup?.devices?.[key]?.selected || []).map((e) => e.entity_id);
-      this._setList(key, chosen.filter((entityId) => entityId !== value));
+    } else if (action === "group") {
+      this._group = this._group === value ? null : value;
+      this._render();
+      if (this._group) {
+        this._loadGroup(this._group);
+      }
+    } else if (action === "group-remove" || action === "group-restore") {
+      this._changeGroup(target.dataset.key, value, action === "group-remove" ? "remove" : "restore");
+    } else if (action === "save-waits") {
+      this._saveWaits();
     } else if (action === "confirm-outdoor") {
       this._setOption("nudoro/set_outdoor", { entity_id: value });
     } else if (action === "send-digest") {
@@ -1338,7 +1372,6 @@ class NudoroPanel extends HTMLElement {
     return `
       ${this._renderDelivery(data)}
       ${this._renderCoverage(data.coverage)}
-      ${this._renderDevices()}
       <div class="card list">
         <div class="card-title list-title"><ha-icon icon="mdi:radar"></ha-icon>${this._e("detectorsTitle")}</div>
         ${rows}</div>
@@ -1350,14 +1383,30 @@ class NudoroPanel extends HTMLElement {
       return "";
     }
     const keys = ["alarms", "motion", "openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "cooling", "daily_runs"];
+    const newByGroup = {};
+    for (const item of cov.new || []) {
+      for (const group of item.groups) {
+        newByGroup[group] = (newByGroup[group] || 0) + 1;
+      }
+    }
+    const tile = (key) => {
+      const open = this._group === key;
+      const fresh = newByGroup[key] ? `<em class="badge new">+${newByGroup[key]} ${this._e("badgeNew")}</em>` : "";
+      return `<button class="cov-tile ${open ? "open" : ""} ${cov[key] ? "" : "zero"}" data-action="group" data-value="${key}" aria-expanded="${open}">
+          <ha-icon icon="${COVERAGE_ICONS[key]}"></ha-icon>
+          <b>${cov[key] || 0}${fresh}</b><span>${this._e(`cov_${key}`)}</span>
+          <ha-icon class="chev" icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>`;
+    };
+    // The opened group shows right below its tile, across the full width.
     const tiles = keys
-      .filter((key) => cov[key])
-      .map(
-        (key) => `<div class="cov-tile"><ha-icon icon="${COVERAGE_ICONS[key]}"></ha-icon>
-          <b>${cov[key]}</b><span>${this._e(`cov_${key}`)}</span></div>`,
-      )
+      .map((key) => tile(key) + (this._group === key ? this._renderGroup(key) : ""))
       .join("");
     const extra = [];
+    if (cov.new?.length) {
+      extra.push(`<div class="cov-row"><ha-icon icon="mdi:new-box"></ha-icon><span>${this._e("newFound", {
+        names: cov.new.map((item) => item.name).join(", "),
+      })}</span></div>`);
+    }
     const noArea = (cov.thermostats || 0) - (cov.thermostats_with_area || 0);
     if (cov.weather_sensitive?.length) {
       extra.push(`<div class="cov-row"><ha-icon icon="mdi:weather-snowy-rainy"></ha-icon><span>${this._e("weatherSensitive")}: ${escapeHtml(cov.weather_sensitive.join(", "))}</span></div>`);
@@ -1382,6 +1431,79 @@ class NudoroPanel extends HTMLElement {
         ${this._renderOutdoor(cov)}
         ${extra.join("")}
       </div>`;
+  }
+
+  _renderGroup(group) {
+    const data = this._groups[group];
+    const head = `<div class="group-head"><ha-icon icon="${COVERAGE_ICONS[group]}"></ha-icon>
+      <div><b>${this._e(`cov_${group}`)}</b><div class="meta">${this._e(`grp_${group}`)}</div></div></div>`;
+    if (!data) {
+      return `<div class="group">${head}<div class="meta">…</div></div>`;
+    }
+    const kind = (detail) => {
+      if (!detail) {
+        return "";
+      }
+      const key = `kind_${detail}`;
+      const label = this._t(key);
+      return `<span class="tag">${escapeHtml(label === key ? detail : label)}</span>`;
+    };
+    let lastArea;
+    const rows = data.members
+      .map((m) => {
+        const area = m.area || this._t("noArea");
+        const header = area !== lastArea ? `<div class="area">${escapeHtml(area)}</div>` : "";
+        lastArea = area;
+        const tags = [
+          kind(m.detail),
+          m.new ? `<span class="badge new">${this._e("badgeNew")}</span>` : "",
+          m.added ? `<span class="badge">${this._e("badgeAdded")}</span>` : "",
+          m.available ? "" : `<span class="badge warn">${this._e("badgeOffline")}</span>`,
+        ].join("");
+        return `${header}<div class="member">
+            <div class="member-main">
+              <button class="member-name" data-action="open-entity" data-value="${escapeHtml(m.entity_id)}" title="${this._e("openEntity")}">${escapeHtml(m.name)}</button>
+              <div class="member-tags">${tags}</div>
+            </div>
+            <button class="icon-btn small" data-action="group-remove" data-key="${group}" data-value="${escapeHtml(m.entity_id)}"
+              title="${this._e("removeFromGroup")}" aria-label="${this._e("removeFromGroup")}"><ha-icon icon="mdi:close"></ha-icon></button>
+          </div>`;
+      })
+      .join("");
+    const removed = data.removed.length
+      ? `<div class="area">${this._e("removedTitle")}</div>${data.removed
+          .map(
+            (m) => `<div class="member removed"><span class="member-name">${escapeHtml(m.name)}</span>
+              ${m.area ? `<span class="meta">${escapeHtml(m.area)}</span>` : ""}
+              <button class="link inline" data-action="group-restore" data-key="${group}" data-value="${escapeHtml(m.entity_id)}">${this._e("restore")}</button></div>`,
+          )
+          .join("")}`
+      : "";
+    const add = data.candidates?.length
+      ? `<select class="pick" data-change="group-add" data-key="${group}">
+          <option value="">${this._e("addDevice")}</option>
+          ${data.candidates
+            .map(
+              (c) => `<option value="${escapeHtml(c.entity_id)}">${c.suggested ? "★ " : ""}${escapeHtml(c.name)}${c.area ? ` · ${escapeHtml(c.area)}` : ""}${
+                c.suggested ? ` (${this._e("suggested")})` : ""
+              }</option>`,
+            )
+            .join("")}</select>`
+      : "";
+    const waits = data.wait_times
+      ? `<div class="waits"><div class="area">${this._e("waitTitle")}</div><div class="wait-grid">${["window", "door", "garage", "heating_window"]
+          .map(
+            (key) => `<label class="field"><span>${this._e(`wait_${key}`)}</span>
+              <input type="number" inputmode="numeric" min="1" max="1440" data-wait="${key}" value="${data.wait_times[key]}"></label>`,
+          )
+          .join("")}</div>
+          <button class="btn small" data-action="save-waits"><ha-icon icon="mdi:check"></ha-icon>${this._e("save")}</button></div>`
+      : "";
+    return `<div class="group">${head}
+      ${data.members.length ? rows : `<div class="meta">${this._e("groupEmpty")}</div>`}
+      ${removed}
+      ${add ? `<div class="group-add">${add}</div>` : ""}
+      ${waits}</div>`;
   }
 
   _renderOutdoor(cov) {
@@ -1464,7 +1586,7 @@ class NudoroPanel extends HTMLElement {
     if (delivery.last_digest) {
       facts.push(["mdi:history", this._t("lastDigest"), this._time(delivery.last_digest)]);
     }
-    const canSend = !delivery.shadow_mode && delivery.recipients.length;
+    const canSend = delivery.recipients.length > 0;
     return `
       <div class="card delivery">
         <div class="card-title"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>${this._e("delivery")}</div>
@@ -1549,47 +1671,6 @@ class NudoroPanel extends HTMLElement {
               : ""
           }
         </div>
-      </div>`;
-  }
-
-  _renderDevices() {
-    const devices = this._setup?.devices;
-    if (!devices) {
-      return "";
-    }
-    const lists = ["daily_run_entities", "appliance_entities", "cooling_entities", "baseline_entities"]
-      .filter((key) => devices[key])
-      .map((key) => {
-        const list = devices[key];
-        const chips = list.selected
-          .map(
-            (e) => `<span class="chip"><button class="chip-name" data-action="open-entity" data-value="${escapeHtml(e.entity_id)}" title="${this._e("openEntity")}">${escapeHtml(e.name)}</button><button class="chip-x" data-action="list-remove" data-key="${key}" data-value="${escapeHtml(e.entity_id)}"
-              aria-label="${this._e("remove")}"><ha-icon icon="mdi:close"></ha-icon></button></span>`,
-          )
-          .join("");
-        const options = [`<option value="">${this._e("addDevice")}</option>`]
-          .concat(
-            list.candidates.map(
-              (e) => `<option value="${escapeHtml(e.entity_id)}">${e.suggested ? "★ " : ""}${escapeHtml(e.name)}${e.suggested ? ` (${this._e("suggested")})` : ""}</option>`,
-            ),
-          )
-          .join("");
-        const auto = list.auto?.length ? `<div class="meta">${this._e("alreadyFound", { names: list.auto.join(", ") })}</div>` : "";
-        return `
-          <div class="device-list">
-            <div class="det-name">${this._e(`list_${key}`)}</div>
-            <div class="meta">${this._e(`list_${key}_hint`)}</div>
-            ${auto}
-            <div class="chips">${chips}
-              ${list.candidates.length ? `<select class="pick" data-change="list-add" data-key="${key}">${options}</select>` : ""}</div>
-          </div>`;
-      })
-      .join("");
-    return `
-      <div class="card devices">
-        <div class="card-title"><ha-icon icon="mdi:tune-variant"></ha-icon>${this._e("devicesTitle")}</div>
-        <p class="meta">${this._e("devicesText")}</p>
-        ${lists}
       </div>`;
   }
 
@@ -1824,12 +1905,51 @@ const STYLES = `
 
   .coverage .card-title ha-icon, .delivery .card-title ha-icon { color: var(--accent); }
   .coverage p.meta { margin: 0 0 14px; }
-  .cov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .cov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-flow: row dense; gap: 8px; }
+  .cov-grid > .group { grid-column: 1 / -1; margin-top: 0; }
   .cov-tile {
     display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
     padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
   }
   .cov-tile ha-icon { grid-row: span 2; color: var(--accent); }
+  button.cov-tile {
+    grid-template-columns: auto 1fr auto; border: 1px solid transparent; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  button.cov-tile:hover { border-color: var(--line); }
+  button.cov-tile.open { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  button.cov-tile.zero { opacity: 0.6; }
+  button.cov-tile > ha-icon:first-child { grid-column: 1; grid-row: 1 / span 2; }
+  button.cov-tile > b { grid-column: 2; grid-row: 1; white-space: nowrap; }
+  button.cov-tile > span { grid-column: 2; grid-row: 2; }
+  .cov-tile ha-icon.chev { grid-column: 3; grid-row: 1 / span 2; color: var(--muted); --mdc-icon-size: 18px; }
+  .badge {
+    display: inline-block; font-style: normal; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 999px; margin-left: 6px;
+    background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); color: var(--muted); vertical-align: middle;
+  }
+  .badge.new { background: color-mix(in srgb, #46a758 16%, transparent); color: #2f8a46; }
+  .badge.warn { background: color-mix(in srgb, #f5a524 18%, transparent); color: color-mix(in srgb, #f5a524 70%, var(--primary-text-color)); }
+  .group { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
+  .group-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 6px; }
+  .group-head ha-icon { color: var(--accent); flex: none; margin-top: 2px; }
+  .area { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 12px 0 2px; }
+  .member { display: flex; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+  .member:last-child { border-bottom: 0; }
+  .member .tag, .member .badge { margin-left: 0; }
+  .member-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+  .member-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .member-name {
+    flex: 0 1 auto; min-width: 0; max-width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 14px;
+    color: var(--primary-text-color); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  button.member-name:hover { text-decoration: underline; }
+  .member.removed .member-name { color: var(--muted); text-decoration: line-through; cursor: default; }
+  .icon-btn.small { width: 30px; height: 30px; }
+  .icon-btn.small ha-icon { --mdc-icon-size: 16px; }
+  .group-add { margin-top: 10px; }
+  .group-add .pick { max-width: 100%; }
+  .waits { margin-top: 8px; }
+  .wait-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+  .btn.small { padding: 6px 12px; font-size: 13px; }
   .cov-tile b { font-size: 18px; line-height: 1.1; }
   .cov-tile span { font-size: 12px; color: var(--muted); line-height: 1.3; }
   .outdoor { margin-top: 14px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line); }

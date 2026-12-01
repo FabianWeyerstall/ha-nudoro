@@ -111,9 +111,9 @@ class PushChannel:
         )
 
     async def async_digest(
-        self, recipient: Recipient, findings: Sequence[Finding]
+        self, recipient: Recipient, findings: Sequence[Finding], *, shadow: bool = False
     ) -> bool:
-        """Send the daily brief: one line per finding."""
+        """Send the daily brief: one line per finding, or that all is well."""
         language = self.language
         lines = [
             f"• {finding_text(finding, language)}"
@@ -121,6 +121,10 @@ class PushChannel:
         ]
         if (more := len(findings) - DIGEST_LIMIT) > 0:
             lines.append(ui_text("digest_more", language).format(count=more))
+        if not lines:
+            lines.append(ui_text("digest_nothing", language))
+        if shadow:
+            lines.append(ui_text("digest_shadow", language))
         return await self._async_send(
             recipient,
             {
