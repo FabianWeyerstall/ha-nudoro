@@ -60,11 +60,11 @@
             },
             "data_description": {
               "outdoor_entity": "Vorausgefüllt mit Nudoros Vorschlag. Speichern bestätigt ihn. Damit werden Verbräuche wetterbereinigt geprüft.",
-              "daily_run_entities": "Zum Beispiel die Poolpumpe: ein Befund, wenn sie 26 h aus war.",
-              "appliance_entities": "Leistungssensoren von Waschmaschine, Trockner oder Spülmaschine, deren Namen Nudoro nicht erkennt.",
-              "cooling_entities": "Leistungssensoren von Kühlschrank oder Gefriertruhe, deren Namen Nudoro nicht erkennt.",
-              "baseline_entities": "Jeder andere Sensor mit Statistik, zum Beispiel das Thermometer der Gefriertruhe.",
-              "ignored_entities": "Geräte, die Nudoro in Ruhe lassen soll. Du kannst ein Gerät auch direkt an einem Befund im Panel ignorieren."
+              "daily_run_entities": "Zum Beispiel die Poolpumpe: ein Befund, wenn sie 26 h aus war. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
+              "appliance_entities": "Leistungssensoren von Waschmaschine, Trockner oder Spülmaschine, deren Namen Nudoro nicht erkennt. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
+              "cooling_entities": "Leistungssensoren von Kühlschrank oder Gefriertruhe, deren Namen Nudoro nicht erkennt. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
+              "baseline_entities": "Jeder andere Sensor mit Statistik, zum Beispiel das Thermometer der Gefriertruhe. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
+              "ignored_entities": "Geräte, die Nudoro in Ruhe lassen soll. Du kannst ein Gerät auch direkt an einem Befund im Panel ignorieren. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren."
             }
           }
         }
@@ -84,14 +84,14 @@
           "description": "Wer welche Befunde auf welchem Handy bekommt.",
           "data": {
             "name": "Name",
-            "notify_service": "Benachrichtigungsdienst",
+            "notify_service": "Handy oder Benachrichtigungs-Entität",
             "person": "Person",
             "admin": "Admin",
             "categories": "Kategorien"
           },
           "data_description": {
             "name": "So nennt Nudoro diesen Empfänger.",
-            "notify_service": "Meist die Companion App: mobile_app_… Nur dort gibt es Knöpfe.",
+            "notify_service": "Handys mit der Companion App (mit Knöpfen), notify-Entitäten wie Telegram oder ein Display, oder andere Dienste. Knöpfe gibt es nur in der Companion App.",
             "person": "Optional. Befunde für den „nächsten Moment“ warten dann, bis die Person zu Hause ist.",
             "admin": "Admins bekommen alle Kategorien, egal was unten angehakt ist.",
             "categories": "Was dieser Empfänger bekommt. Neue Mitglieder starten ohne Kategorie."
@@ -101,13 +101,13 @@
           "title": "Empfänger bearbeiten",
           "data": {
             "name": "Name",
-            "notify_service": "Benachrichtigungsdienst",
+            "notify_service": "Handy oder Benachrichtigungs-Entität",
             "person": "Person",
             "admin": "Admin",
             "categories": "Kategorien"
           },
           "data_description": {
-            "notify_service": "Meist die Companion App: mobile_app_… Nur dort gibt es Knöpfe.",
+            "notify_service": "Handys mit der Companion App (mit Knöpfen), notify-Entitäten wie Telegram oder ein Display, oder andere Dienste. Knöpfe gibt es nur in der Companion App.",
             "person": "Optional. Befunde für den „nächsten Moment“ warten dann, bis die Person zu Hause ist.",
             "admin": "Admins bekommen alle Kategorien, egal was unten angehakt ist.",
             "categories": "Was dieser Empfänger bekommt."

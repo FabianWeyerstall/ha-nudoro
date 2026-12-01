@@ -78,8 +78,8 @@ _OUTSIDE_PARTS: Final = (
 )
 # Words for readings that are not room climate.
 _NOT_ROOM_PARTS: Final = (
-    "boden",
     "soil",
+    "erdreich",
     "taupunkt",
     "dew",
     "gefühlt",
@@ -139,7 +139,73 @@ _GENERATION_PARTS: Final = (
     "export",
     "import",
     "feed",
+    # Inverter and battery brands and their integrations.
+    "sungrow",
+    "fronius",
+    "solaredge",
+    "growatt",
+    "kostal",
+    "plenticore",
+    "enphase",
+    "envoy",
+    "victron",
+    "goodwe",
+    "solax",
+    "sonnen",
+    "e3dc",
+    "senec",
+    "solarman",
+    "deye",
+    "hoymiles",
+    "opendtu",
+    "ahoy",
+    "fusionsolar",
+    "huawei_solar",
+    "solis",
+    "sofar",
+    "powerwall",
+    "ecoflow",
+    "anker",
+    "zendure",
 )
+# Integrations that repeat another sensor (daily, monthly totals).
+_DUPLICATING_PLATFORMS: Final = frozenset({"utility_meter", "statistics"})
+# Room sensors are recognised by their device: a room thermometer reports
+# humidity, runs on a battery or belongs to a thermostat. A mains-powered
+# thermometer in a room counts too, unless its device switches or meters
+# power, like ovens, printers and boilers do.
+_ROOM_SIBLING_CLASSES: Final = frozenset({"humidity", "battery"})
+_APPLIANCE_SIBLING_CLASSES: Final = frozenset({"power", "energy"})
+_APPLIANCE_SIBLING_DOMAINS: Final = frozenset({"switch", "fan"})
+_NOT_ROOM_PARTS_TEMPERATURE: Final = (
+    "drucker",
+    "printer",
+    "bambu",
+    "prusa",
+    "nozzle",
+    "düse",
+    "duese",
+    "druckbett",
+    "bed_temp",
+    "backofen",
+    "oven",
+    "garraum",
+    "herd",
+    "kochfeld",
+    "boiler",
+    "warmwasser",
+    "hot_water",
+    "vorlauf",
+    "rücklauf",
+    "ruecklauf",
+    "flow_temp",
+    "return_temp",
+    "kessel",
+    "abgas",
+    "kamin",
+    "sauna",
+)
+_SETPOINT_PARTS: Final = ("ziel", "target", "soll", "setpoint", "set_point", "sollwert")
 _GENERATION_WORDS: Final = re.compile(r"(?<![a-z0-9])(pv|soc|grid|ev)(?![a-z])")
 _STORAGE_DEVICE_CLASSES: Final = frozenset({"energy_storage", "battery_charging"})
 
@@ -189,6 +255,14 @@ class Spread:
     median: float
     sigma: float
     count: int
+    # The lowest and highest value seen in this slot. A value inside this
+    # range happened before and is not reported, however rare it is.
+    low: float = float("-inf")
+    high: float = float("inf")
+
+    def outside(self, value: float, direction: int) -> bool:
+        """Return whether ``value`` is beyond anything seen in this slot."""
+        return value > self.high if direction > 0 else value < self.low
 
     def z(self, value: float) -> float:
         """Return how many spreads ``value`` is away from the median."""
@@ -272,7 +346,13 @@ def spread_of(values: Sequence[float], floor: float) -> Spread | None:
     mid = median(values)
     mad = median(abs(value - mid) for value in values)
     sigma = max(_MAD_SCALE * mad, _RELATIVE_FLOOR * abs(mid), floor, 1e-9)
-    return Spread(median=mid, sigma=sigma, count=len(values))
+    return Spread(
+        median=mid,
+        sigma=sigma,
+        count=len(values),
+        low=min(values),
+        high=max(values),
+    )
 
 
 def daily_values(
@@ -386,6 +466,7 @@ def hourly_deviation(
             return None
     z_values: list[float] = []
     expected: list[float] = []
+    spreads: list[Spread] = []
     for item in window:
         local = item.start.astimezone(tz)
         spread = profile.hourly.get((is_weekend(local.date()), local.hour))
@@ -393,8 +474,14 @@ def hourly_deviation(
             return None
         z_values.append(spread.z(item.value))
         expected.append(spread.median)
+        spreads.append(spread)
     direction = 1 if z_values[0] > 0 else -1
     if any(z * direction < threshold for z in z_values):
+        return None
+    if not all(
+        spread.outside(item.value, direction)
+        for spread, item in zip(spreads, window, strict=True)
+    ):
         return None
     value = sum(item.value for item in window) / hours
     normal = sum(expected) / hours
@@ -426,7 +513,7 @@ def daily_deviation(
     if day_value is None or spread is None:
         return None
     z = spread.z(day_value)
-    if abs(z) < threshold:
+    if abs(z) < threshold or not spread.outside(day_value, 1 if z > 0 else -1):
         return None
     if abs(day_value - spread.median) < _daily_material(
         reading.unit, reading.aggregation
@@ -463,7 +550,9 @@ def night_deviation(
     if value is None:
         return None
     z = spread.z(value)
-    if z < threshold or value - spread.median < material(reading.unit):
+    if z < threshold or not spread.outside(value, 1):
+        return None
+    if value - spread.median < material(reading.unit):
         return None
     return Deviation(
         direction=1, z=z, value=value, expected=spread.median, kind="night"
@@ -493,8 +582,12 @@ def baseline_aggregation(
         return aggregation
     if entity.entity_category is not None:
         return None
+    if entity.platform in _DUPLICATING_PLATFORMS:
+        return None
     if entity.device_class in CLIMATE_DEVICE_CLASSES:
         if aggregation is not Aggregation.MEAN or is_outdoor(entity):
+            return None
+        if not is_room_sensor(entity, snapshot):
             return None
         return aggregation
     if entity.device_class not in BASELINE_DEVICE_CLASSES:
@@ -502,6 +595,35 @@ def baseline_aggregation(
     if _is_generation_or_storage(entity, snapshot):
         return None
     return aggregation
+
+
+def is_room_sensor(entity: EntitySnapshot, snapshot: HouseSnapshot) -> bool:
+    """Return whether a climate sensor measures a room, not an appliance."""
+    text = _text(entity)
+    if any(part in text for part in _SETPOINT_PARTS):
+        return False
+    if entity.device_class != "temperature":
+        return True
+    if any(part in text for part in _NOT_ROOM_PARTS_TEMPERATURE):
+        return False
+    if entity.device_id is None:
+        return False
+    siblings = [
+        other
+        for other in snapshot.device_entities(entity.device_id)
+        if other.entity_id != entity.entity_id
+    ]
+    if any(
+        other.device_class in _ROOM_SIBLING_CLASSES or other.domain == "climate"
+        for other in siblings
+    ):
+        return True
+    appliance = any(
+        other.device_class in _APPLIANCE_SIBLING_CLASSES
+        or other.domain in _APPLIANCE_SIBLING_DOMAINS
+        for other in siblings
+    )
+    return entity.area is not None and not appliance
 
 
 _OUTDOOR_THERMOMETER_PARTS: Final = (
@@ -574,7 +696,10 @@ def is_outdoor(entity: EntitySnapshot) -> bool:
     if entity.platform in _WEATHER_PLATFORMS:
         return True
     text = _text(entity)
-    return any(part in text for part in (*_OUTSIDE_PARTS, *_NOT_ROOM_PARTS))
+    if any(part in text for part in (*_OUTSIDE_PARTS, *_NOT_ROOM_PARTS)):
+        return True
+    # "Boden" is soil in a weather station, but a floor (Fußboden) inside.
+    return "boden" in text and "fußboden" not in text and "fussboden" not in text
 
 
 def _is_generation_or_storage(entity: EntitySnapshot, snapshot: HouseSnapshot) -> bool:

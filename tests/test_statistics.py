@@ -168,6 +168,17 @@ async def test_profiles_and_recent_hours(
     assert [f.key for f in findings] == [f"baseline:{FREEZER}"]
     assert findings[0].reason_data["entity"] == "Freezer"
 
+    # The freezer plug now powers a heater: only values from now on count,
+    # so it learns quietly again and is not reported meanwhile.
+    source.relearn_since[FREEZER] = now - timedelta(days=2)
+    source.relearn_since[METER] = now - timedelta(days=2)
+    await source.async_refresh_profiles(build_snapshot(hass, now, None), now)
+    assert source.status()["relearning"] == [FREEZER, METER]
+    assert source.status()["ready"] == 0
+    assert len(source.readings[METER].days) <= 2
+    snapshot = build_snapshot(hass, now, None, source.readings)
+    assert BaselineDetector().evaluate(snapshot, frozenset()) == []
+
 
 async def test_without_recorder(hass: HomeAssistant) -> None:
     """No recorder, no baselines, no errors."""

@@ -282,6 +282,40 @@ const STRINGS = {
     weatherSensitive: "Follow the weather",
     thermostatsNoArea: "Thermostats without an area: {n}. Assign one so open windows can be matched.",
     ignoredTitle: "Ignored",
+    newNormal: "New normal",
+    newNormalHint: "The device has a new job: learn its normal values again from now on",
+    addRecipient: "Add recipient",
+    editRecipient: "Edit recipient",
+    recipientName: "Name",
+    recipientTarget: "Send to",
+    targetApp: "Companion App (with buttons)",
+    targetEntity: "Notify entities",
+    targetService: "Other services",
+    noTargets: "No phone or notify entity found. Install the Companion App on a phone first.",
+    recipientPerson: "Person",
+    recipientPersonHint: "Optional: pushes for the next moment wait until this person is home.",
+    nobody: "—",
+    recipientAdmin: "Gets everything (admin)",
+    recipientCategories: "Categories",
+    save: "Save",
+    cancel: "Cancel",
+    remove: "Remove",
+    removeConfirm: "Tap again to remove",
+    edit: "Edit",
+    devicesTitle: "Special devices",
+    devicesText: "Nudoro finds most of this on its own. Add only what it does not recognise. Several per list.",
+    list_daily_run_entities: "Must run daily",
+    list_daily_run_entities_hint: "Pool pump & co.: a finding if it was off for 26 h.",
+    list_appliance_entities: "Appliances with a finish",
+    list_appliance_entities_hint: "Washer, dryer, dishwasher: a note when the programme is done.",
+    list_cooling_entities: "Fridges and freezers",
+    list_cooling_entities_hint: "A finding when the compressor no longer stops.",
+    list_baseline_entities: "Also watch normal values",
+    list_baseline_entities_hint: "Any other sensor with statistics, e.g. the freezer thermometer.",
+    alreadyFound: "Found by itself: {names}",
+    addDevice: "+ Add device…",
+    suggested: "suggested",
+    relearning: "Learning anew: {names}",
     watchAgain: "watch again",
     baselineWatched: "{n} sensors watched",
     baselineReady: "{n} ready",
@@ -394,6 +428,40 @@ const STRINGS = {
     weatherSensitive: "Folgen dem Wetter",
     thermostatsNoArea: "Thermostate ohne Bereich: {n}. Weise ihnen einen zu, damit offene Fenster zugeordnet werden.",
     ignoredTitle: "Ignoriert",
+    newNormal: "Neuer Normalwert",
+    newNormalHint: "Das Gerät hat eine neue Aufgabe: Normalwerte ab jetzt neu lernen",
+    addRecipient: "Empfänger hinzufügen",
+    editRecipient: "Empfänger bearbeiten",
+    recipientName: "Name",
+    recipientTarget: "Senden an",
+    targetApp: "Companion App (mit Knöpfen)",
+    targetEntity: "Benachrichtigungs-Entitäten",
+    targetService: "Andere Dienste",
+    noTargets: "Kein Handy und keine Benachrichtigungs-Entität gefunden. Installiere zuerst die Companion App auf einem Handy.",
+    recipientPerson: "Person",
+    recipientPersonHint: "Optional: Pushes für den nächsten Moment warten, bis die Person zu Hause ist.",
+    nobody: "—",
+    recipientAdmin: "Bekommt alles (Admin)",
+    recipientCategories: "Kategorien",
+    save: "Speichern",
+    cancel: "Abbrechen",
+    remove: "Entfernen",
+    removeConfirm: "Nochmal tippen zum Entfernen",
+    edit: "Bearbeiten",
+    devicesTitle: "Besondere Geräte",
+    devicesText: "Das meiste erkennt Nudoro selbst. Ergänze nur, was es nicht erkennt. Mehrere pro Liste.",
+    list_daily_run_entities: "Muss täglich laufen",
+    list_daily_run_entities_hint: "Poolpumpe & Co.: ein Befund, wenn sie 26 h aus war.",
+    list_appliance_entities: "Geräte mit „fertig“-Meldung",
+    list_appliance_entities_hint: "Waschmaschine, Trockner, Spülmaschine: Meldung, wenn das Programm fertig ist.",
+    list_cooling_entities: "Kühl- und Gefriergeräte",
+    list_cooling_entities_hint: "Ein Befund, wenn der Kompressor nicht mehr aufhört.",
+    list_baseline_entities: "Normalwerte auch beobachten für",
+    list_baseline_entities_hint: "Jeder andere Sensor mit Statistik, z. B. das Thermometer der Gefriertruhe.",
+    alreadyFound: "Schon selbst erkannt: {names}",
+    addDevice: "+ Gerät hinzufügen …",
+    suggested: "Vorschlag",
+    relearning: "Lernt neu: {names}",
     watchAgain: "wieder beobachten",
     baselineWatched: "{n} Sensoren beobachtet",
     baselineReady: "{n} bereit",
@@ -461,6 +529,29 @@ const COVERAGE_ICONS = {
   daily_runs: "mdi:calendar-sync-outline",
 };
 
+function errorText(err) {
+  if (!err) {
+    return "";
+  }
+  if (typeof err === "string") {
+    return err;
+  }
+  if (typeof err.message === "string" && err.message) {
+    return err.message;
+  }
+  if (err.message && typeof err.message.message === "string") {
+    return err.message.message;
+  }
+  if (typeof err.code === "string") {
+    return err.code;
+  }
+  try {
+    return JSON.stringify(err);
+  } catch (_) {
+    return String(err);
+  }
+}
+
 function fill(text, values) {
   return String(text).replace(/\{(\w+)\}/g, (_, key) => (key in values ? values[key] : `{${key}}`));
 }
@@ -478,6 +569,9 @@ class NudoroPanel extends HTMLElement {
     this._explain = new Set();
     this._menu = null;
     this._confirmIgnore = null;
+    this._setup = null;
+    this._form = null;
+    this._confirmRemove = null;
     this.shadowRoot.addEventListener("click", (event) => this._onClick(event));
     this.shadowRoot.addEventListener("change", (event) => this._onChange(event));
   }
@@ -536,10 +630,83 @@ class NudoroPanel extends HTMLElement {
     try {
       this._data = await this._hass.callWS({ type: "nudoro/overview" });
       this._error = null;
+      this._failures = 0;
     } catch (err) {
-      this._error = err?.code === "not_loaded" ? this._t("notLoaded") : err?.message || String(err);
+      // Nudoro reloads after a change in the options; keep the last view and
+      // try again quietly a few times before showing an error.
+      this._failures = (this._failures || 0) + 1;
+      if (this._data && this._failures <= 3) {
+        setTimeout(() => this._load(), 2000);
+        return;
+      }
+      this._error = err?.code === "not_loaded" ? this._t("notLoaded") : errorText(err);
     }
-    this._render();
+    if (this._tab === "detectors") {
+      await this._loadSetup();
+    }
+    // Do not wipe what someone is typing into the recipient form.
+    if (!this._form) {
+      this._render();
+    }
+  }
+
+  async _loadSetup() {
+    try {
+      const [recipients, devices] = await Promise.all([
+        this._hass.callWS({ type: "nudoro/recipients" }),
+        this._hass.callWS({ type: "nudoro/devices" }),
+      ]);
+      this._setup = { ...recipients, devices };
+    } catch (_) {
+      // Older backend or reloading: the cards simply stay as they were.
+    }
+  }
+
+  async _saveRecipient() {
+    const root = this.shadowRoot;
+    const value = (name) => root.querySelector(`[name="${name}"]`);
+    const payload = {
+      recipient_id: this._form.id || null,
+      name: value("r-name").value.trim(),
+      target: value("r-target").value,
+      admin: value("r-admin").checked,
+      categories: [...root.querySelectorAll('[name="r-category"]:checked')].map((el) => el.value),
+      person: value("r-person").value || null,
+    };
+    if (!payload.name || !payload.target) {
+      value(payload.name ? "r-target" : "r-name").focus();
+      return;
+    }
+    try {
+      await this._hass.callWS({ type: "nudoro/save_recipient", ...payload });
+      this._form = null;
+      this._error = null;
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    await this._load();
+  }
+
+  async _removeRecipient(id) {
+    try {
+      await this._hass.callWS({ type: "nudoro/remove_recipient", recipient_id: id });
+      this._form = null;
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    await this._load();
+  }
+
+  async _setList(key, entityIds) {
+    const devices = this._setup?.devices;
+    if (devices?.[key]) {
+      // Show the change at once; the integration reloads in the background.
+      const all = [...devices[key].selected, ...devices[key].candidates];
+      devices[key].selected = entityIds.map((id) => all.find((e) => e.entity_id === id) || { entity_id: id, name: id });
+      devices[key].candidates = devices[key].candidates.filter((e) => !entityIds.includes(e.entity_id));
+      this._render();
+    }
+    await this._setOption("nudoro/set_list", { key, entity_ids: entityIds });
   }
 
   async _act(type, findingId, extra = {}) {
@@ -548,7 +715,7 @@ class NudoroPanel extends HTMLElement {
     try {
       await this._hass.callWS({ type, finding_id: findingId, ...extra });
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._error = errorText(err);
     } finally {
       this._busy.delete(findingId);
       await this._load();
@@ -564,7 +731,7 @@ class NudoroPanel extends HTMLElement {
         this._render();
       }, 8000);
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._error = errorText(err);
     }
     await this._load();
   }
@@ -573,7 +740,7 @@ class NudoroPanel extends HTMLElement {
     try {
       await this._hass.callWS({ type, ...payload });
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._error = errorText(err);
     }
     // The integration reloads; give it a moment before reading again.
     setTimeout(() => this._load(), 1500);
@@ -581,6 +748,12 @@ class NudoroPanel extends HTMLElement {
 
   _onChange(event) {
     const target = event.target.closest("[data-change]");
+    if (target?.dataset.change === "list-add" && target.value) {
+      const key = target.dataset.key;
+      const chosen = (this._setup?.devices?.[key]?.selected || []).map((e) => e.entity_id);
+      this._setList(key, [...chosen, target.value]);
+      return;
+    }
     if (target?.dataset.change === "outdoor" && target.value !== "") {
       this._setOption("nudoro/set_outdoor", {
         entity_id: target.value === "-" ? null : target.value,
@@ -603,12 +776,18 @@ class NudoroPanel extends HTMLElement {
       this._menu = null;
       this._confirmIgnore = null;
     }
+    if (action !== "remove-recipient") {
+      this._confirmRemove = null;
+    }
     if (action === "tab") {
       this._tab = value === "log-unrated" ? "log" : value;
       if (value === "log-unrated") {
         this._onlyUnrated = true;
       }
       this._render();
+      if (this._tab === "detectors" && !this._setup) {
+        this._loadSetup().then(() => this._render());
+      }
     } else if (action === "refresh") {
       this._load();
     } else if (action === "only-unrated") {
@@ -646,6 +825,32 @@ class NudoroPanel extends HTMLElement {
       this._setOption("nudoro/ignore", { entity_id: value });
     } else if (action === "unignore") {
       this._setOption("nudoro/ignore", { entity_id: value, ignore: false });
+    } else if (action === "new-normal") {
+      this._act("nudoro/new_normal", id);
+    } else if (action === "add-recipient") {
+      this._form = { id: null };
+      this._render();
+      this.shadowRoot.querySelector('[name="r-name"]')?.focus();
+    } else if (action === "edit-recipient") {
+      this._form = { id };
+      this._render();
+    } else if (action === "cancel-recipient") {
+      this._form = null;
+      this._render();
+    } else if (action === "save-recipient") {
+      this._saveRecipient();
+    } else if (action === "remove-recipient") {
+      if (this._confirmRemove !== id) {
+        this._confirmRemove = id;
+        this._render();
+        return;
+      }
+      this._confirmRemove = null;
+      this._removeRecipient(id);
+    } else if (action === "list-remove") {
+      const key = target.dataset.key;
+      const chosen = (this._setup?.devices?.[key]?.selected || []).map((e) => e.entity_id);
+      this._setList(key, chosen.filter((entityId) => entityId !== value));
     } else if (action === "confirm-outdoor") {
       this._setOption("nudoro/set_outdoor", { entity_id: value });
     } else if (action === "send-digest") {
@@ -919,7 +1124,12 @@ class NudoroPanel extends HTMLElement {
             <ha-icon icon="mdi:dots-vertical"></ha-icon></button>
           ${
             menuOpen
-              ? `<div class="menu" role="menu"><button class="menu-item ${asking ? "danger" : ""}" data-action="ignore" data-id="${uid}" data-value="${escapeHtml(target)}">
+              ? `<div class="menu" role="menu">${
+                  f.detector === "baseline" && mode === "open"
+                    ? `<button class="menu-item" data-action="new-normal" data-id="${uid}"><ha-icon icon="mdi:restart"></ha-icon>
+                        <span>${this._e("newNormal")}<small>${this._e("newNormalHint")}</small></span></button>`
+                    : ""
+                }<button class="menu-item ${asking ? "danger" : ""}" data-action="ignore" data-id="${uid}" data-value="${escapeHtml(target)}">
                   <ha-icon icon="mdi:eye-off-outline"></ha-icon>${this._e(asking ? "ignoreConfirm" : "ignore")}</button></div>`
               : ""
           }
@@ -1027,6 +1237,7 @@ class NudoroPanel extends HTMLElement {
       .join("");
     return `
       ${this._renderCoverage(data.coverage)}
+      ${this._renderDevices()}
       <div class="card list">${rows}</div>
       <button class="link" data-action="options"><ha-icon icon="mdi:cog-outline"></ha-icon>${this._e("editDetectors")}</button>
       ${this._renderDelivery(data)}`;
@@ -1109,6 +1320,11 @@ class NudoroPanel extends HTMLElement {
       this._t("baselineWatched", { n: baseline.watched }),
       this._t("baselineReady", { n: baseline.ready }),
       baseline.learning ? this._t("baselineLearning", { n: baseline.learning }) : null,
+      baseline.relearning?.length
+        ? this._t("relearning", {
+            names: baseline.relearning.map((id) => this._hass?.states?.[id]?.attributes?.friendly_name || id).join(", "),
+          })
+        : null,
     ]
       .filter(Boolean)
       .map(escapeHtml)
@@ -1120,16 +1336,24 @@ class NudoroPanel extends HTMLElement {
     if (!delivery) {
       return "";
     }
+    const editable = Boolean(this._setup?.targets);
     const people = delivery.recipients.length
       ? delivery.recipients
-          .map(
-            (r) => `<div class="person"><div class="avatar">${escapeHtml((r.name || "?").slice(0, 1).toUpperCase())}</div>
+          .map((r) =>
+            this._form && this._form.id === r.id
+              ? this._renderRecipientForm()
+              : `<div class="person"><div class="avatar">${escapeHtml((r.name || "?").slice(0, 1).toUpperCase())}</div>
               <div class="person-text"><div><b>${escapeHtml(r.name)}</b>${r.admin ? `<span class="tag on">${this._e("admin")}</span>` : ""}</div>
               <div class="meta">${escapeHtml(r.admin ? "" : r.categories.map((c) => CATEGORIES[this._lang][c] || c).join(", "))}</div></div>
-              <span class="meta">${this._e("sentToday", { n: r.sent_today })}</span></div>`,
+              <span class="meta">${this._e("sentToday", { n: r.sent_today })}</span>
+              ${editable ? `<button class="icon-btn" data-action="edit-recipient" data-id="${escapeHtml(r.id)}" title="${this._e("edit")}" aria-label="${this._e("edit")}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button>` : ""}</div>`,
           )
           .join("")
       : `<p class="meta">${this._e("noRecipients")}</p>`;
+    const adding = this._form && !this._form.id;
+    const addButton = editable && !adding
+      ? `<button class="btn" data-action="add-recipient"><ha-icon icon="mdi:account-plus-outline"></ha-icon>${this._e("addRecipient")}</button>`
+      : "";
     const facts = [
       ["mdi:weather-night", this._t("quietHours"), `${delivery.quiet_start}–${delivery.quiet_end}`],
       ["mdi:email-outline", this._t("digestAt"), delivery.digest_time],
@@ -1143,10 +1367,117 @@ class NudoroPanel extends HTMLElement {
       <div class="card delivery">
         <div class="card-title"><ha-icon icon="mdi:send-outline"></ha-icon>${this._e("delivery")}</div>
         ${people}
+        ${adding ? this._renderRecipientForm() : ""}
         <div class="facts">${facts
           .map(([icon, label, value]) => `<div class="fact"><ha-icon icon="${icon}"></ha-icon><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`)
           .join("")}</div>
-        ${canSend ? `<button class="btn" data-action="send-digest"><ha-icon icon="mdi:email-fast-outline"></ha-icon>${this._e("sendDigest")}</button>` : ""}
+        <div class="card-actions">${addButton}
+        ${canSend ? `<button class="btn" data-action="send-digest"><ha-icon icon="mdi:email-fast-outline"></ha-icon>${this._e("sendDigest")}</button>` : ""}</div>
+      </div>`;
+  }
+
+  _renderRecipientForm() {
+    const setup = this._setup;
+    const current = (this._form.id && setup.recipients.find((r) => r.id === this._form.id)) || {
+      name: "",
+      target: "",
+      admin: setup.recipients.length === 0,
+      categories: [],
+      person: null,
+    };
+    const groups = [
+      ["app", "targetApp"],
+      ["entity", "targetEntity"],
+      ["service", "targetService"],
+    ]
+      .map(([kind, key]) => {
+        const items = setup.targets.filter((t) => t.kind === kind);
+        return items.length
+          ? `<optgroup label="${this._e(key)}">${items
+              .map((t) => `<option value="${escapeHtml(t.value)}" ${t.value === current.target ? "selected" : ""}>${escapeHtml(t.name)}</option>`)
+              .join("")}</optgroup>`
+          : "";
+      })
+      .join("");
+    const known = setup.targets.some((t) => t.value === current.target);
+    const orphan = current.target && !known ? `<option value="${escapeHtml(current.target)}" selected>${escapeHtml(current.target)}</option>` : "";
+    const persons = [`<option value="">${this._e("nobody")}</option>`]
+      .concat(
+        setup.persons.map(
+          (p) => `<option value="${escapeHtml(p.entity_id)}" ${p.entity_id === current.person ? "selected" : ""}>${escapeHtml(p.name)}</option>`,
+        ),
+      )
+      .join("");
+    const categories = setup.categories
+      .map(
+        (c) => `<label class="check"><input type="checkbox" name="r-category" value="${escapeHtml(c)}" ${current.categories.includes(c) ? "checked" : ""}>
+          ${escapeHtml(CATEGORIES[this._lang][c] || c)}</label>`,
+      )
+      .join("");
+    const id = this._form.id ? escapeHtml(this._form.id) : "";
+    const removing = this._form.id && this._confirmRemove === this._form.id;
+    return `
+      <div class="form">
+        <div class="form-title">${this._e(this._form.id ? "editRecipient" : "addRecipient")}</div>
+        ${setup.targets.length || orphan ? "" : `<p class="meta warn">${this._e("noTargets")}</p>`}
+        <label class="field"><span>${this._e("recipientName")}</span>
+          <input name="r-name" maxlength="64" value="${escapeHtml(current.name)}"></label>
+        <label class="field"><span>${this._e("recipientTarget")}</span>
+          <select name="r-target">${orphan}${groups}</select></label>
+        <label class="field"><span>${this._e("recipientPerson")}</span>
+          <select name="r-person">${persons}</select><small>${this._e("recipientPersonHint")}</small></label>
+        <label class="check"><input type="checkbox" name="r-admin" ${current.admin ? "checked" : ""}>${this._e("recipientAdmin")}</label>
+        <div class="field"><span>${this._e("recipientCategories")}</span><div class="checks">${categories}</div></div>
+        <div class="card-actions">
+          <button class="btn primary" data-action="save-recipient"><ha-icon icon="mdi:check"></ha-icon>${this._e("save")}</button>
+          <button class="btn" data-action="cancel-recipient">${this._e("cancel")}</button>
+          ${
+            this._form.id
+              ? `<button class="btn ${removing ? "danger" : ""}" data-action="remove-recipient" data-id="${id}"><ha-icon icon="mdi:delete-outline"></ha-icon>${this._e(removing ? "removeConfirm" : "remove")}</button>`
+              : ""
+          }
+        </div>
+      </div>`;
+  }
+
+  _renderDevices() {
+    const devices = this._setup?.devices;
+    if (!devices) {
+      return "";
+    }
+    const lists = ["daily_run_entities", "appliance_entities", "cooling_entities", "baseline_entities"]
+      .filter((key) => devices[key])
+      .map((key) => {
+        const list = devices[key];
+        const chips = list.selected
+          .map(
+            (e) => `<span class="chip">${escapeHtml(e.name)}<button class="chip-x" data-action="list-remove" data-key="${key}" data-value="${escapeHtml(e.entity_id)}"
+              aria-label="${this._e("remove")}"><ha-icon icon="mdi:close"></ha-icon></button></span>`,
+          )
+          .join("");
+        const options = [`<option value="">${this._e("addDevice")}</option>`]
+          .concat(
+            list.candidates.map(
+              (e) => `<option value="${escapeHtml(e.entity_id)}">${e.suggested ? "★ " : ""}${escapeHtml(e.name)}${e.suggested ? ` (${this._e("suggested")})` : ""}</option>`,
+            ),
+          )
+          .join("");
+        const auto = list.auto?.length ? `<div class="meta">${this._e("alreadyFound", { names: list.auto.join(", ") })}</div>` : "";
+        return `
+          <div class="device-list">
+            <div class="det-name">${this._e(`list_${key}`)}</div>
+            <div class="meta">${this._e(`list_${key}_hint`)}</div>
+            ${auto}
+            <div class="chips">${chips}
+              ${list.candidates.length ? `<select class="pick" data-change="list-add" data-key="${key}">${options}</select>` : ""}</div>
+          </div>`;
+      })
+      .join("");
+    return `
+      <div class="card devices">
+        <div class="card-title"><ha-icon icon="mdi:tune-variant"></ha-icon>${this._e("devicesTitle")}</div>
+        <p class="meta">${this._e("devicesText")}</p>
+        ${lists}
       </div>`;
   }
 
@@ -1335,6 +1666,8 @@ const STYLES = `
   }
   .menu-item:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
   .menu-item.danger { color: #e5484d; font-weight: 500; }
+  .menu-item span { display: grid; gap: 2px; text-align: left; }
+  .menu-item small { color: var(--muted); font-size: 12px; white-space: normal; }
 
   .filters { display: flex; gap: 8px; margin-bottom: 8px; }
   .filter {
@@ -1395,6 +1728,30 @@ const STYLES = `
   }
   .person-text { flex: 1; min-width: 0; }
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 12px 0; }
+  .card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .btn.danger { color: #e5484d; border-color: color-mix(in srgb, #e5484d 50%, transparent); }
+  .form { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 10px 0; display: grid; gap: 12px; }
+  .form-title { font-weight: 600; }
+  .field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  .field small { font-size: 12px; }
+  .field input, .field select {
+    font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--primary-text-color); width: 100%; box-sizing: border-box;
+  }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--primary-text-color); }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .meta.warn { color: color-mix(in srgb, #f5a524 75%, var(--primary-text-color)); }
+  .device-list { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .device-list:last-child { border-bottom: 0; padding-bottom: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: 999px; font-size: 13px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--primary-text-color);
+  }
+  .chip-x { background: none; border: 0; padding: 2px; cursor: pointer; color: var(--muted); display: grid; place-items: center; border-radius: 50%; }
+  .chip-x ha-icon { --mdc-icon-size: 16px; }
+  .chip-x:hover { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
   .fact { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .fact b { color: var(--primary-text-color); margin-left: auto; font-weight: 500; }
 

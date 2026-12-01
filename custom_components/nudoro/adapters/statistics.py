@@ -93,6 +93,21 @@ class BaselineSource:
         self.outdoor_days: dict[date, float] = {}
         self.profiled_at: datetime | None = None
         self.refreshed_at: datetime | None = None
+        # Sensors whose use changed: only values since then count.
+        self.relearn_since: dict[str, datetime] = {}
+
+    def _since(self, entity_id: str, values: list[HourValue]) -> list[HourValue]:
+        if (since := self.relearn_since.get(entity_id)) is None:
+            return values
+        return [value for value in values if value.start >= since]
+
+    def _days_since(
+        self, entity_id: str, values: dict[date, float]
+    ) -> dict[date, float]:
+        if (since := self.relearn_since.get(entity_id)) is None:
+            return values
+        first = since.astimezone(dt_util.get_default_time_zone()).date()
+        return {day: value for day, value in values.items() if day > first}
 
     @property
     def available(self) -> bool:
@@ -127,6 +142,11 @@ class BaselineSource:
             "outdoor_entity": self.outdoor_entity,
             "outdoor_confirmed": self.configured_outdoor is not None,
             "weather_sensitive": sorted(self._models),
+            "relearning": sorted(
+                entity_id
+                for entity_id in self.relearn_since
+                if not self._profiles.get(entity_id, Profile()).ready
+            ),
             "profiled_at": None
             if self.profiled_at is None
             else self.profiled_at.isoformat(),
@@ -175,7 +195,10 @@ class BaselineSource:
                 if unit := metadata[entity_id]:
                     units[entity_id] = unit
                 profiles[entity_id] = build_profile(
-                    _hour_values(rows.get(entity_id, []), watched[entity_id]),
+                    self._since(
+                        entity_id,
+                        _hour_values(rows.get(entity_id, []), watched[entity_id]),
+                    ),
                     tz,
                     units[entity_id],
                     watched[entity_id],
@@ -199,7 +222,9 @@ class BaselineSource:
         for chunk in _chunks(meters, _CHUNK):
             rows = await self._async_read(_read_days, end - _DAYS_BACK, end, chunk)
             for entity_id in chunk:
-                days[entity_id] = _day_values(rows.get(entity_id, []), "change")
+                days[entity_id] = self._days_since(
+                    entity_id, _day_values(rows.get(entity_id, []), "change")
+                )
         self._days = days
 
         if self.configured_outdoor:

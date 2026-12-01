@@ -21,6 +21,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -29,6 +30,7 @@ from homeassistant.helpers.selector import (
 )
 import voluptuous as vol
 
+from .adapters.targets import normalize_target, notify_targets
 from .const import (
     CONF_ADMIN,
     CONF_APPLIANCE_ENTITIES,
@@ -250,17 +252,15 @@ def suggested_outdoor_entity(hass: HomeAssistant) -> str | None:
     return None
 
 
-def notify_services(hass: HomeAssistant) -> list[str]:
-    """Return the notify services a recipient can use, phones first."""
-    services = [
-        name
-        for name in hass.services.async_services_for_domain("notify")
-        if name not in ("send_message", "persistent_notification")
+def notify_services(hass: HomeAssistant) -> list[SelectOptionDict]:
+    """Return the notification targets a recipient can use, phones first."""
+    return [
+        SelectOptionDict(value=target["value"], label=target["name"])
+        for target in notify_targets(hass)
     ]
-    return sorted(services, key=lambda name: (not name.startswith("mobile_app_"), name))
 
 
-def _recipient_schema(services: list[str]) -> vol.Schema:
+def _recipient_schema(services: list[SelectOptionDict]) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_NAME): TextSelector(),
@@ -287,16 +287,6 @@ def _recipient_schema(services: list[str]) -> vol.Schema:
     )
 
 
-def _suggested_name(
-    hass: HomeAssistant, service: str | None, person: str | None
-) -> str:
-    if person and (state := hass.states.get(person)) is not None:
-        return state.name
-    if service:
-        return service.removeprefix("mobile_app_").replace("_", " ").title()
-    return ""
-
-
 class RecipientSubentryFlow(ConfigSubentryFlow):
     """Add or change a recipient: a phone and the categories it receives."""
 
@@ -314,9 +304,9 @@ class RecipientSubentryFlow(ConfigSubentryFlow):
             sub.subentry_type == SUBENTRY_RECIPIENT
             for sub in self._get_entry().subentries.values()
         )
-        service = services[0] if services else None
+        service = services[0]["value"] if services else None
         suggested = user_input or {
-            CONF_NAME: _suggested_name(self.hass, service, None),
+            CONF_NAME: services[0]["label"] if services else "",
             CONF_NOTIFY_SERVICE: service,
             CONF_ADMIN: is_first,
             CONF_CATEGORIES: [],
@@ -357,8 +347,8 @@ class RecipientSubentryFlow(ConfigSubentryFlow):
     def _validate(
         self, user_input: dict[str, Any]
     ) -> tuple[dict[str, Any], dict[str, str]]:
-        service = str(user_input.get(CONF_NOTIFY_SERVICE, "")).removeprefix("notify.")
-        if not self.hass.services.has_service("notify", service):
+        service = normalize_target(self.hass, user_input.get(CONF_NOTIFY_SERVICE))
+        if service is None:
             return {}, {CONF_NOTIFY_SERVICE: "unknown_service"}
         data: dict[str, Any] = {
             CONF_NOTIFY_SERVICE: service,

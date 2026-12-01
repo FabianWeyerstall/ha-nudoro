@@ -48,7 +48,7 @@ mute them all. Nudoro sits between the data and your attention:
 
 | Area | Finding | How it knows |
 | --- | --- | --- |
-| Security | **Safety alarm**: water, smoke, gas, carbon monoxide or heat detector on. Always critical | Device class |
+| Security | **Safety alarm**: water, smoke, gas, carbon monoxide or heat detector on. Always critical | Device class; rain sensors of weather stations stay out |
 | Security | **Motion while away**: indoor motion while every person is away | Persons; outdoor and camera sensors stay out |
 | Security | **Nobody home** and a window, door or garage door is open | Persons and contacts |
 | Weather and building | **Window and rain**: a window is open and rain is due within the hour | Hourly forecast of your weather entity |
@@ -78,9 +78,25 @@ absolute deviation, so odd hours in the past barely move it. With that history
 there is no learning phase; new sensors are judged after a week.
 
 - Watched by default: power, energy, gas and water, except generation,
-  feed-in and storage (PV, inverters, batteries, grid, wallboxes); indoor
-  temperature, humidity and CO₂, except outdoor, weather and device-internal
-  sensors.
+  feed-in and storage (PV, inverters and their brands, batteries, grid,
+  wallboxes) and helper totals such as utility meters; room temperature,
+  humidity and CO₂. A thermometer counts as a room sensor when its device also
+  reports humidity, runs on a battery or belongs to a thermostat (floor
+  heating such as Schlüter), or when it is mains-powered, sits in an area and
+  its device neither switches nor meters power. Ovens, 3D printers and boilers
+  stay out, as do set points, outdoor, weather and device-internal sensors.
+- A value is only reported when it is **beyond anything seen** at that hour in
+  the last eight weeks, not merely rare. Devices used now and then (a lamp,
+  a printer) therefore stay quiet.
+- **One finding per device**: a heat pump with a power sensor and two meters
+  is reported once.
+- **New normal**: when a device gets a new job (the living-room lamp plug now
+  runs a fan heater in the bathroom), choose *New normal* in the finding's ⋮
+  menu. Nudoro acknowledges the finding and learns that device again from
+  then on, quietly, until it has a week of new values.
+- **Heating** (heat pumps, heating meters, and every meter that follows the
+  outdoor temperature) is judged by the weekly weather check only, not by
+  hours or nights: the start of the heating season is no anomaly.
 - For meters, the last week is compared with the same time of year in up to
   four earlier years.
 - Nudoro **suggests your outdoor thermometer** and checks for each meter
@@ -115,9 +131,11 @@ there is no learning phase; new sensors are judged after a week.
 3. Open **Nudoro** in the sidebar. Under *Detectors*, look at *Watched
    automatically*: **confirm the suggested outdoor thermometer** or pick
    another one. Rate what shadow mode records for a few days.
-4. On the integration page choose **Add recipient** for each phone: the
-   Companion App's notification service, optionally the person, and *Admin*
-   or the categories this person should get.
+4. In the panel under *Detectors → Delivery* choose **Add recipient** (or on
+   the integration page): a phone with the Companion App (with buttons), a
+   notify entity (Telegram, a display) or another notify service, optionally
+   the person, and *Admin* or the categories this person should get.
+   Recipients can be edited and removed there too.
 5. Switch off **Shadow mode** (switch on the Nudoro device, or in the options).
 
 Everything else is in the integration's **options**, in two sections:
@@ -125,8 +143,11 @@ Everything else is in the integration's **options**, in two sections:
 - **Delivery**: daily brief time, quiet hours, interruptions per day.
 - **Devices**: outdoor thermometer, what must run daily, appliances, fridges
   and freezers Nudoro did not recognise by name, extra sensors for normal
-  values, and devices to ignore. A device can also be ignored straight from a
-  finding in the panel.
+  values, and devices to ignore. Every list takes several devices; a new field
+  appears after each pick. Easier: the **Special devices** card in the panel
+  under *Detectors* shows the lists as chips, suggests likely candidates
+  (pumps first) and names what Nudoro already found by itself. A device can
+  also be ignored straight from a finding in the panel.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
 `nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`) still
@@ -138,7 +159,8 @@ work for those who prefer them, but nobody needs them.
   or what needs attention), open findings with *Got it*, *Later*, 👍, 👎 and
   *Ignore this device*; the history of the last seven days by day; hidden
   findings; the automatic overview with the outdoor thermometer to confirm;
-  each detector's statistics; recipients and delivery. Every finding shows its
+  special devices; each detector's statistics; recipients (add, edit,
+  remove) and delivery. Every finding shows its
   **importance** from 0 to 100 and its tier; tap it to see what it is made of
   (urgency, significance, category, whether you can act, repeats, your
   ratings) and from which value a push comes.
@@ -231,7 +253,7 @@ Daten und deiner Aufmerksamkeit:
 
 | Bereich | Befund | Woran es das erkennt |
 | --- | --- | --- |
-| Sicherheit | **Sicherheitsalarm**: Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an. Immer kritisch | Geräteklasse |
+| Sicherheit | **Sicherheitsalarm**: Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an. Immer kritisch | Geräteklasse; Regensensoren von Wetterstationen zählen nicht |
 | Sicherheit | **Bewegung bei Abwesenheit**: Bewegung im Haus, während alle weg sind | Personen; Außen- und Kamerasensoren zählen nicht |
 | Sicherheit | **Niemand zu Hause** und ein Fenster, eine Tür oder das Garagentor ist offen | Personen und Kontakte |
 | Wetter und Gebäude | **Fenster und Regen**: Fenster offen, Regen in der nächsten Stunde | Stündliche Vorhersage der Wetter-Entität |
@@ -262,9 +284,27 @@ Historie gibt es keine Lernphase; neue Sensoren werden nach einer Woche
 beurteilt.
 
 - Von selbst beobachtet: Leistung, Energie, Gas und Wasser, aber nicht
-  Erzeugung, Einspeisung und Speicher (PV, Wechselrichter, Batterien, Netz,
-  Wallbox); Raumtemperatur, Feuchte und CO₂, aber nicht Außen-, Wetter- und
-  Chip-Temperaturen.
+  Erzeugung, Einspeisung und Speicher (PV, Wechselrichter und ihre Marken,
+  Batterien, Netz, Wallbox) und Hilfssummen wie Verbrauchszähler-Helfer;
+  Raumtemperatur, Feuchte und CO₂. Ein Thermometer gilt als Raumsensor, wenn
+  sein Gerät auch Feuchte meldet, mit Batterie läuft oder zu einem Thermostat
+  gehört (Fußbodenheizung wie Schlüter), oder wenn es am Strom hängt, einem
+  Bereich zugeordnet ist und sein Gerät weder schaltet noch Strom misst. So
+  bleiben Backofen, 3D-Drucker und Boiler draußen, ebenso Sollwerte, Außen-,
+  Wetter- und Chip-Temperaturen.
+- Gemeldet wird nur, was zu dieser Stunde in den letzten acht Wochen **noch nie
+  so vorkam**, nicht bloß selten. Geräte, die man ab und zu nutzt (Lampe,
+  Drucker), bleiben deshalb ruhig.
+- **Ein Befund pro Gerät**: Eine Wärmepumpe mit Leistungssensor und zwei
+  Zählern wird nur einmal gemeldet.
+- **Neuer Normalwert**: Bekommt ein Gerät eine neue Aufgabe (der Shelly der
+  Wohnzimmerlampen hängt jetzt am Heizlüfter im Bad), im ⋮-Menü des Befunds
+  *Neuer Normalwert* wählen. Nudoro hakt den Befund ab und lernt das Gerät ab
+  dann neu, still, bis eine Woche neuer Werte da ist.
+- **Heizung** (Wärmepumpen, Heizungszähler und alle Zähler, die der
+  Außentemperatur folgen) wird nur im wöchentlichen Wettervergleich beurteilt,
+  nicht nach Stunden oder Nächten: Der Beginn der Heizsaison ist keine
+  Auffälligkeit.
 - Bei Zählern wird die letzte Woche mit derselben Jahreszeit aus bis zu vier
   Vorjahren verglichen.
 - Nudoro **schlägt dein Außenthermometer vor** und prüft je Zähler, ob sein
@@ -302,9 +342,11 @@ beurteilt.
 3. **Nudoro** in der Seitenleiste öffnen. Unter *Detektoren* bei *Automatisch
    beobachtet* das **vorgeschlagene Außenthermometer bestätigen** oder ein
    anderes wählen. Ein paar Tage bewerten, was der Schattenmodus protokolliert.
-4. Auf der Seite der Integration für jedes Handy **Empfänger hinzufügen**:
-   Benachrichtigungsdienst der Companion App, optional die Person, und *Admin*
-   oder die Kategorien für diese Person.
+4. Im Panel unter *Detektoren → Zustellung* **Empfänger hinzufügen** (oder auf
+   der Seite der Integration): ein Handy mit Companion App (mit Knöpfen), eine
+   Benachrichtigungs-Entität (Telegram, ein Display) oder einen anderen
+   notify-Dienst, optional die Person, und *Admin* oder die Kategorien für
+   diese Person. Dort lassen sich Empfänger auch bearbeiten und entfernen.
 5. **Schattenmodus** ausschalten (Schalter am Nudoro-Gerät oder in den
    Optionen).
 
@@ -313,8 +355,12 @@ Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
 - **Zustellung**: Uhrzeit des Tagesbriefs, Ruhezeit, Unterbrechungen pro Tag.
 - **Geräte**: Außenthermometer, was täglich laufen muss, Geräte mit
   „fertig“-Meldung, Kühl- und Gefriergeräte, deren Namen Nudoro nicht erkennt,
-  weitere Sensoren für Normalwerte und Geräte, die Nudoro ignorieren soll. Ein
-  Gerät lässt sich auch direkt an einem Befund im Panel ignorieren.
+  weitere Sensoren für Normalwerte und Geräte, die Nudoro ignorieren soll. Jede
+  Liste nimmt mehrere Geräte; nach jeder Auswahl erscheint ein neues Feld.
+  Bequemer: Die Karte **Besondere Geräte** im Panel unter *Detektoren* zeigt die
+  Listen als Chips, schlägt passende Kandidaten vor (Pumpen zuerst) und nennt,
+  was Nudoro schon selbst erkannt hat. Ein Gerät lässt sich auch direkt an
+  einem Befund im Panel ignorieren.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
 `nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`)
@@ -326,8 +372,9 @@ funktionieren weiter, gebraucht werden sie nicht.
   („Alles ruhig“ oder was Aufmerksamkeit braucht), offene Befunde mit
   *Abhaken*, *Später*, 👍, 👎 und *Dieses Gerät ignorieren*; der Verlauf der
   letzten 7 Tage nach Tagen; ausgeblendete Befunde; die automatische Übersicht
-  mit dem Außenthermometer zum Bestätigen; Statistik je Detektor; Empfänger und
-  Zustellung. Jeder Befund zeigt seine **Wichtigkeit** von 0 bis 100 und seine
+  mit dem Außenthermometer zum Bestätigen; besondere Geräte; Statistik je
+  Detektor; Empfänger (hinzufügen, bearbeiten, entfernen) und Zustellung.
+  Jeder Befund zeigt seine **Wichtigkeit** von 0 bis 100 und seine
   Stufe; antippen zeigt, woraus sie sich zusammensetzt (Dringlichkeit,
   Bedeutung, Kategorie, ob man etwas tun kann, Wiederholung, deine
   Bewertungen) und ab welchem Wert ein Push kommt.

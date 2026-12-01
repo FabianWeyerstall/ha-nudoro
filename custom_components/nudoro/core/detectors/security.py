@@ -12,12 +12,32 @@ from typing import Final
 
 from ..baseline import is_outside
 from ..models import Category, Finding, Severity
-from ..snapshot import HouseSnapshot
+from ..snapshot import EntitySnapshot, HouseSnapshot
 from .base import entity_finding
 from .device_health import SAFETY_DEVICE_CLASSES
 
 ALARM_DEVICE_CLASSES: Final = SAFETY_DEVICE_CLASSES | {"heat"}
 _MOTION_CLASSES: Final = frozenset({"motion", "occupancy", "presence"})
+# Weather stations report rain as "moisture" too. That is weather, not a leak.
+_RAIN_PARTS: Final = (
+    "regen",
+    "regnerisch",
+    "rain",
+    "niederschlag",
+    "precipitation",
+    "wetter",
+    "weather",
+)
+
+
+def is_rain_sensor(entity: EntitySnapshot) -> bool:
+    """Return whether a moisture sensor reports rain rather than a leak."""
+    if entity.device_class != "moisture":
+        return False
+    text = f"{entity.entity_id} {entity.name} {entity.device_name or ''}".lower()
+    return is_outside(entity) or any(part in text for part in _RAIN_PARTS)
+
+
 # Camera motion is mostly outdoors and full of false alarms.
 _CAMERA_PARTS: Final = ("camera", "kamera", "cam_", "_cam", "doorbell", "klingel")
 
@@ -38,7 +58,7 @@ class SafetyAlarmDetector:
         """Return a critical finding for every sensor in alarm."""
         findings: list[Finding] = []
         for entity in snapshot.relevant(["binary_sensor"], ALARM_DEVICE_CLASSES):
-            if entity.state != "on":
+            if entity.state != "on" or is_rain_sensor(entity):
                 continue
             kind = entity.device_class or "safety"
             finding = entity_finding(
