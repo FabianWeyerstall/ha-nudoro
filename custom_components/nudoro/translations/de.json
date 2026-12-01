@@ -107,7 +107,8 @@
         "heating_window": "Heizen bei offenem Fenster (gleicher Bereich)",
         "heating_ineffective": "Heizung läuft, Raum wird nicht warm",
         "safety_alarm": "Sicherheitsalarm (Wasser, Rauch, Gas, CO, Hitze)",
-        "motion_away": "Bewegung, obwohl niemand zu Hause ist"
+        "motion_away": "Bewegung, obwohl niemand zu Hause ist",
+        "cooling_continuous": "Kühl- oder Gefriergerät kühlt ohne Pause"
       }
     },
     "categories": {

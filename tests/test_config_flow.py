@@ -138,6 +138,7 @@ async def test_old_entries_get_the_baseline_detector(hass: HomeAssistant) -> Non
         "heating_ineffective",
         "safety_alarm",
         "motion_away",
+        "cooling_continuous",
     ]
 
 
@@ -159,6 +160,7 @@ async def test_entries_from_0_4_get_only_the_newer_detectors(
         "heating_ineffective",
         "safety_alarm",
         "motion_away",
+        "cooling_continuous",
     ]
 
 

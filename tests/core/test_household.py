@@ -209,3 +209,47 @@ class TestStale:
         ]
         for case in cases:
             assert detector.evaluate(case, frozenset()) == []
+
+
+class TestCoolingContinuous:
+    def feed(self, detector, profile):
+        """Feed (minute, watts) readings of the freezer; return the last findings."""
+        findings = []
+        for minute, watts in profile:
+            at = NOW + timedelta(minutes=minute)
+            freezer = entity(
+                "sensor.gefriertruhe_leistung",
+                str(watts),
+                device_class="power",
+                name="Gefriertruhe",
+                now=at,
+            )
+            findings = detector.evaluate(snapshot(freezer, now=at), frozenset())
+        return findings
+
+    def test_learns_cycles_then_reports_a_long_run(self) -> None:
+        from custom_components.nudoro.core.detectors.household import (
+            CoolingContinuousDetector,
+        )
+
+        detector = CoolingContinuousDetector()
+        # Six normal cycles: 20 min on, 40 min off.
+        profile = []
+        for cycle in range(6):
+            start = cycle * 60
+            profile += [(start, 80), (start + 20, 2)]
+        assert self.feed(detector, profile) == []
+        # Now it does not stop: 3 x 20 min is less than 90 min, so 90 min count.
+        assert self.feed(detector, [(400, 80), (460, 80)]) == []
+        [finding] = self.feed(detector, [(491, 80)])
+        assert finding.reason_key == "cooling_continuous"
+        assert finding.reason_data == {"entity": "Gefriertruhe", "minutes": 91}
+
+    def test_unlearned_needs_four_hours(self) -> None:
+        from custom_components.nudoro.core.detectors.household import (
+            CoolingContinuousDetector,
+        )
+
+        detector = CoolingContinuousDetector()
+        assert self.feed(detector, [(0, 80), (200, 80)]) == []
+        assert len(self.feed(detector, [(241, 80)])) == 1

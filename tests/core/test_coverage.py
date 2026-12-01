@@ -45,5 +45,6 @@ def test_counts() -> None:
         "thermostats": 2,
         "thermostats_with_area": 1,
         "appliances": 1,
+        "cooling": 0,
         "daily_runs": 1,
     }

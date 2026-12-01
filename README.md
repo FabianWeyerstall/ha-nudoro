@@ -75,6 +75,7 @@ How findings reach people:
 | Sensor stuck | A battery temperature or humidity sensor that stays available but sends no value for 12 h | Device health |
 | Safety alarm | A water, smoke, gas, carbon monoxide or heat sensor is on. Always critical | Security |
 | Motion while away | Indoor motion while every person is away (outdoor and camera sensors stay out) | Security |
+| Cooling non-stop | A fridge's or freezer's compressor (power sensor named so, or label `nudoro_cooling`) runs three times as long as usual, at least 90 min | Household |
 | Heating, window open | A thermostat heats while a window in the same area has been open for 10 min | Energy |
 | Heating without effect | A thermostat has heated for 2 h, the room is still a degree below target and not warmer | Household |
 
@@ -198,7 +199,8 @@ Bewertungen wirken: Zweimal „nervt“ für dieselbe Situation halbiert ihre
 Punkte, sie landet dann im Tagesbrief statt als Push.
 
 Ohne Einrichtung kommen dazu: Sicherheitsalarm (Wasser, Rauch, Gas, CO, Hitze –
-immer kritisch), Bewegung im Haus, während alle weg sind, Normalwerte für Raumtemperatur, Feuchte und CO₂
+immer kritisch), Bewegung im Haus, während alle weg sind, Kühl- oder
+Gefriergerät kühlt ohne Pause (Nudoro lernt die übliche Laufzeit), Normalwerte für Raumtemperatur, Feuchte und CO₂
 (Außen- und Wettersensoren bleiben draußen), Heizen bei offenem Fenster im
 selben Bereich, Heizung ohne Wirkung, und für Zähler der Wochenvergleich mit
 den Vorjahren. Nudoro sucht sich das Außenthermometer selbst und erkennt,

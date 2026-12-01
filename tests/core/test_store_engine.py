@@ -216,6 +216,7 @@ class TestEngine:
             "stale",
             "heating_window",
             "heating_ineffective",
+            "cooling_continuous",
         }
 
 

@@ -132,6 +132,9 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"Alarm: {d['entity']} ({_KINDS['en'].get(d['kind'], d['kind'])})"
         ),
         "motion_away": lambda d: f"Nobody is home, but {d['entity']} saw motion",
+        "cooling_continuous": lambda d: (
+            f"{d['entity']} has been cooling non-stop for {d['minutes']} min"
+        ),
         "appliance_done": lambda d: f"{d['entity']} is done",
         "expected_run_missing": lambda d: (
             f"{d['entity']} has not run for {d['hours']} h, it should daily"
@@ -208,6 +211,9 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "motion_away": lambda d: (
             f"Niemand ist zu Hause, aber {d['entity']} meldet Bewegung"
+        ),
+        "cooling_continuous": lambda d: (
+            f"{d['entity']} kühlt seit {d['minutes']} min ohne Pause, Tür offen?"
         ),
         "appliance_done": lambda d: f"{d['entity']} ist fertig",
         "expected_run_missing": lambda d: (
