@@ -343,3 +343,59 @@ class TestDetector:
         high = reading(freezer_history(), recent([180, 190, 200]))
         result = engine.run(house(high), [BaselineDetector()])
         assert result.new[0].tier is DeliveryTier.DIGEST
+
+
+class TestNight:
+    def house_history(self) -> list[HourValue]:
+        """Base load about 150 W at night, more during the day."""
+        values = []
+        for item in freezer_history():
+            local = item.start.astimezone(BERLIN)
+            watts = 150 if local.hour < 6 else 600
+            values.append(HourValue(item.start, watts * item.value / 100))
+        return values
+
+    def last_night(self, watts: float) -> tuple[HourValue, ...]:
+        start = datetime(2026, 12, 2, 0, 0, tzinfo=BERLIN).astimezone(UTC)
+        return tuple(hours(start, [watts] * 6))
+
+    def entity(self) -> EntitySnapshot:
+        return EntitySnapshot(
+            "sensor.house_power", "500", NOW, name="Haus", device_class="power"
+        )
+
+    def test_base_load_rise(self) -> None:
+        item = reading(
+            self.house_history(), self.last_night(260), entity_id="sensor.house_power"
+        )
+        assert item.profile.night is not None
+        assert item.profile.night.median == pytest.approx(144, abs=5)
+        findings = BaselineDetector().evaluate(
+            house(item, entities=[self.entity()]), frozenset()
+        )
+        night = [f for f in findings if f.key.startswith("baseline_night:")]
+        assert len(night) == 1
+        assert night[0].reason_key == "baseline_night_high"
+        assert night[0].reason_data["value"] == 260
+
+    def test_lower_or_normal_base_load_is_fine(self) -> None:
+        for watts in (150, 40):
+            item = reading(
+                self.house_history(),
+                self.last_night(watts),
+                entity_id="sensor.house_power",
+            )
+            findings = BaselineDetector().evaluate(
+                house(item, entities=[self.entity()]), frozenset()
+            )
+            assert not [f for f in findings if f.key.startswith("baseline_night:")]
+
+    def test_only_for_electricity(self) -> None:
+        item = reading(
+            self.house_history(), self.last_night(260), entity_id="sensor.house_power"
+        )
+        water = EntitySnapshot("sensor.house_power", "1", NOW, device_class="water")
+        findings = BaselineDetector().evaluate(
+            house(item, entities=[water]), frozenset()
+        )
+        assert not [f for f in findings if f.key.startswith("baseline_night:")]

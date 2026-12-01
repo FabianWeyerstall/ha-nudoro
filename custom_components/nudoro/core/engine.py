@@ -17,6 +17,7 @@ from .scoring import (
     ScoringContext,
     ScoringWeights,
     TierThresholds,
+    feedback_factor,
     score_finding,
     tier_for,
 )
@@ -108,7 +109,13 @@ class Engine:
         finding = self.store.add(candidate)
         if finding is not candidate:
             return finding
-        context = ScoringContext(times_reported_recently=previous)
+        context = ScoringContext(
+            times_reported_recently=previous,
+            feedback_factor=feedback_factor(
+                self.store.feedback_counts(key=finding.key),
+                self.store.feedback_counts(detector=finding.detector),
+            ),
+        )
         finding.score = score_finding(finding, context, self._weights)
         finding.tier = tier_for(finding.score, self._thresholds)
         transition(finding, FindingStatus.SCORED, at=now)

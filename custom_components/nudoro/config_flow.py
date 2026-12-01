@@ -94,8 +94,8 @@ class NudoroConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up Nudoro. Only one instance is allowed (see manifest)."""
 
     VERSION = 1
-    # 2: the baseline detector exists and is switched on for existing setups.
-    MINOR_VERSION = 2
+    # Each minor version switches on the detectors it added (see __init__).
+    MINOR_VERSION = 3
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

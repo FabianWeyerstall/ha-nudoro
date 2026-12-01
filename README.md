@@ -69,9 +69,15 @@ How findings reach people:
 | Nobody home | Everybody away while a window, door or garage door is open | Security |
 | Battery low | A replaceable battery below 15 %, or a low-battery flag, one finding per device | Device health |
 | Not reporting | A contact, leak, smoke, gas, temperature or humidity sensor, cover or lock unavailable for 6 h | Device health |
-| Far from normal | A consumption sensor three hours in a row, or a whole day, far off its usual values for that weekday type and hour | Energy / household |
+| Far from normal | A consumption sensor three hours in a row, or a whole day, far off its usual values for that weekday type and hour; for electricity also a base load (lowest night hour) clearly above usual | Energy / household |
 | Appliance done | A washing machine, dryer or dishwasher has finished (power sensor with such a name, or the label `nudoro_appliance`) | Household |
 | Daily run missing | A switch or sensor labelled `nudoro_daily_run` (pool pump, circulation pump) stayed off for 26 h | Household |
+| Sensor stuck | A battery temperature or humidity sensor that stays available but sends no value for 12 h | Device health |
+
+**Ratings count.** Every "helpful" or "annoying" changes how loud the same
+situation is next time: two "annoying" for the same window halve its score, so
+it moves from a push to the daily brief or the panel. Ratings of the whole
+detector count a little too. Critical findings keep their minimum score.
 
 **Normal values** come from Home Assistant's long-term statistics, which the
 recorder keeps for every sensor with a state class. Nudoro builds a profile
@@ -165,9 +171,12 @@ dazu das Protokoll der letzten 7 Tage und den Stand jedes Detektors.
 
 Detektoren: Fenster offen bei Regen, zu lange offen, niemand zu Hause und etwas
 offen, Batterie schwach, Gerät meldet sich seit Stunden nicht, Abweichung vom
-Normalwert, Gerät fertig (Waschmaschine, Trockner, Spülmaschine über den
-Leistungssensor oder das Label `nudoro_appliance`) und täglicher Lauf blieb aus
-(Label `nudoro_daily_run`, etwa an der Poolpumpe). Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
+Normalwert (auch eine gestiegene nächtliche Grundlast), Gerät fertig
+(Waschmaschine, Trockner, Spülmaschine über den Leistungssensor oder das Label
+`nudoro_appliance`), täglicher Lauf blieb aus (Label `nudoro_daily_run`, etwa an
+der Poolpumpe) und Sensor hängt (Batterie-Thermometer, das 12 h nichts sendet).
+Bewertungen wirken: Zweimal „nervt“ für dieselbe Situation halbiert ihre
+Punkte, sie landet dann im Tagesbrief statt als Push. Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
 Die Sensoren „Offene Befunde“ und „Schattenprotokoll“ zeigen, was Nudoro
 gemeldet hätte.
 

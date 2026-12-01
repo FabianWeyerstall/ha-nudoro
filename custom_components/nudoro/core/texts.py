@@ -75,6 +75,12 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"({_amount(d, 'value', 'en')} instead of about "
             f"{_amount(d, 'expected', 'en')})"
         ),
+        "baseline_night_high": lambda d: (
+            f"{d['entity']}: base load last night higher than usual "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "stale": lambda d: f"{d['entity']} has sent no new value for {d['hours']} h",
         "appliance_done": lambda d: f"{d['entity']} is done",
         "expected_run_missing": lambda d: (
             f"{d['entity']} has not run for {d['hours']} h, it should daily"
@@ -109,6 +115,14 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"{d['entity']}: gestern deutlich unter normal "
             f"({_amount(d, 'value', 'de')} statt etwa "
             f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_night_high": lambda d: (
+            f"{d['entity']}: Grundlast letzte Nacht höher als sonst "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "stale": lambda d: (
+            f"{d['entity']} sendet seit {d['hours']} h keinen neuen Wert"
         ),
         "appliance_done": lambda d: f"{d['entity']} ist fertig",
         "expected_run_missing": lambda d: (
