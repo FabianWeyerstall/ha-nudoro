@@ -134,10 +134,14 @@ work for those who prefer them, but nobody needs them.
 
 ## What you get in Home Assistant
 
-- **Nudoro panel** in the sidebar (admins): open findings with *Helpful*,
-  *Annoying*, *Got it*, *Later* and *Ignore device*; the log of the last seven
-  days; hidden findings; each detector's statistics; the automatic overview;
-  recipients and delivery.
+- **Nudoro panel** in the sidebar (admins): a summary at the top ("All calm"
+  or what needs attention), open findings with *Got it*, *Later*, 👍, 👎 and
+  *Ignore this device*; the history of the last seven days by day; hidden
+  findings; the automatic overview with the outdoor thermometer to confirm;
+  each detector's statistics; recipients and delivery. Every finding shows its
+  **importance** from 0 to 100 and its tier; tap it to see what it is made of
+  (urgency, significance, category, whether you can act, repeats, your
+  ratings) and from which value a push comes.
 - **Sensors** "Open findings" and "Shadow log", **switch** "Shadow mode",
   **button** "Send daily brief now", **event** "New finding" (event type =
   category) and the bus event `nudoro_finding`.
@@ -318,10 +322,15 @@ funktionieren weiter, gebraucht werden sie nicht.
 
 ### Was du in Home Assistant bekommst
 
-- **Nudoro-Panel** in der Seitenleiste (Admins): offene Befunde mit
-  *Hilfreich*, *Nervt*, *Abhaken*, *Später* und *Gerät ignorieren*; das
-  Protokoll der letzten 7 Tage; ausgeblendete Befunde; Statistik je Detektor;
-  die automatische Übersicht; Empfänger und Zustellung.
+- **Nudoro-Panel** in der Seitenleiste (Admins): oben eine Zusammenfassung
+  („Alles ruhig“ oder was Aufmerksamkeit braucht), offene Befunde mit
+  *Abhaken*, *Später*, 👍, 👎 und *Dieses Gerät ignorieren*; der Verlauf der
+  letzten 7 Tage nach Tagen; ausgeblendete Befunde; die automatische Übersicht
+  mit dem Außenthermometer zum Bestätigen; Statistik je Detektor; Empfänger und
+  Zustellung. Jeder Befund zeigt seine **Wichtigkeit** von 0 bis 100 und seine
+  Stufe; antippen zeigt, woraus sie sich zusammensetzt (Dringlichkeit,
+  Bedeutung, Kategorie, ob man etwas tun kann, Wiederholung, deine
+  Bewertungen) und ab welchem Wert ein Push kommt.
 - **Sensoren** „Offene Befunde“ und „Schattenprotokoll“, **Schalter**
   „Schattenmodus“, **Knopf** „Tagesbrief jetzt senden“, **Ereignis** „Neuer
   Befund“ (Ereignistyp = Kategorie) und das Bus-Ereignis `nudoro_finding`.

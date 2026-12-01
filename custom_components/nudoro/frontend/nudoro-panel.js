@@ -1,189 +1,6 @@
-// Nudoro panel: open findings, the log to rate them, hidden findings and the
-// detectors. Plain web component, no build step. Talks to the integration
-// through the nudoro/* WebSocket commands (admins only).
-
-const STRINGS = {
-  en: {
-    title: "Nudoro",
-    subtitle: "Only what's notable",
-    refresh: "Refresh",
-    shadowOn: "Shadow mode is on",
-    shadowOnText:
-      "Nudoro notifies nobody yet. Rate the findings below: would they have helped or annoyed you?",
-    shadowOff: "Live",
-    tileOpen: "Open",
-    tileWeek: "Last 7 days",
-    tileUnrated: "Unrated",
-    tileDetectors: "Detectors",
-    tabOpen: "Open",
-    tabLog: "Log",
-    tabHidden: "Hidden",
-    tabDetectors: "Detectors",
-    helpful: "Helpful",
-    annoying: "Annoying",
-    acknowledge: "Got it",
-    later: "Later",
-    restore: "Show again",
-    onlyUnrated: "Only unrated",
-    emptyOpen: "Nothing open. The house is quiet.",
-    emptyLog: "No findings in the last 7 days.",
-    emptyHidden: "Nothing hidden.",
-    emptyUnrated: "Everything rated. Thank you!",
-    since: "since",
-    endedAfter: "ended after",
-    stillOpen: "still open",
-    acknowledged: "acknowledged",
-    snoozedUntil: "hidden until",
-    enabled: "on",
-    disabled: "off",
-    findings: "findings",
-    editDetectors: "Change in the integration options",
-    lastRun: "Last check",
-    rainIn: "Rain expected in",
-    noRain: "No rain expected",
-    noWeather: "No weather entity selected",
-    notLoaded: "Nudoro is not set up or not loaded.",
-    shadow: "shadow",
-    min: "min",
-    liveText: "Nudoro notifies:",
-    noRecipients:
-      "No recipient yet: nobody gets notified. Add one on the integration page (Add recipient).",
-    shadowHowTo: "Switch off shadow mode with the switch on the Nudoro device or in the options.",
-    delivery: "Delivery",
-    recipients: "Recipients",
-    admin: "admin",
-    sentToday: "pushes today",
-    quietHours: "Quiet hours",
-    digestAt: "Daily brief at",
-    budget: "Interruptions per day",
-    lastDigest: "Last brief",
-    sendDigest: "Send daily brief now",
-    digestSent: "Daily briefs sent:",
-    pushed: "pushed",
-    inDigest: "in the brief",
-    baselineWatched: "sensors watched",
-    baselineReady: "ready",
-    baselineLearning: "still learning",
-    baselineNoRecorder: "Needs the recorder with long-term statistics.",
-    addRecipient: "Add recipient",
-    coverageTitle: "Watched automatically",
-    coverageText: "No labels or rules needed. Nudoro found in your home:",
-    cov_alarms: "water, smoke and gas detectors",
-    cov_motion: "motion sensors",
-    cov_openings: "windows, doors and gates",
-    cov_batteries: "batteries",
-    cov_availability: "devices checked for silence",
-    cov_consumption: "consumption sensors with normal values",
-    cov_climate: "indoor climate sensors with normal values",
-    cov_thermostats: "thermostats",
-    cov_appliances: "appliances (done)",
-    cov_daily_runs: "daily runs",
-    cov_cooling: "fridges and freezers",
-    outdoorFound: "Outdoor thermometer:",
-    outdoorSuggested: "Suggested outdoor thermometer:",
-    outdoorConfirmed: "confirmed",
-    outdoorMissing: "No outdoor thermometer found. Pick one so consumption can be checked against the weather:",
-    confirm: "Confirm",
-    chooseOther: "Choose another …",
-    noOutdoor: "None",
-    ignore: "Ignore device",
-    ignoreConfirm: "Really never look at it again?",
-    ignoredTitle: "Ignored:",
-    watchAgain: "watch again",
-    weatherSensitive: "Follow the weather:",
-    thermostatsNoArea: "thermostats without an area: assign areas so open windows can be matched",
-  },
-  de: {
-    title: "Nudoro",
-    subtitle: "Nur, was zählt",
-    refresh: "Aktualisieren",
-    shadowOn: "Schattenmodus aktiv",
-    shadowOnText:
-      "Nudoro benachrichtigt noch niemanden. Bewerte die Befunde: Hätten sie dir geholfen oder dich genervt?",
-    shadowOff: "Live",
-    tileOpen: "Offen",
-    tileWeek: "Letzte 7 Tage",
-    tileUnrated: "Unbewertet",
-    tileDetectors: "Detektoren",
-    tabOpen: "Offen",
-    tabLog: "Protokoll",
-    tabHidden: "Ausgeblendet",
-    tabDetectors: "Detektoren",
-    helpful: "Hilfreich",
-    annoying: "Nervt",
-    acknowledge: "Abhaken",
-    later: "Später",
-    restore: "Wieder anzeigen",
-    onlyUnrated: "Nur unbewertete",
-    emptyOpen: "Nichts offen. Im Haus ist alles ruhig.",
-    emptyLog: "Keine Befunde in den letzten 7 Tagen.",
-    emptyHidden: "Nichts ausgeblendet.",
-    emptyUnrated: "Alles bewertet. Danke!",
-    since: "seit",
-    endedAfter: "beendet nach",
-    stillOpen: "noch offen",
-    acknowledged: "abgehakt",
-    snoozedUntil: "ausgeblendet bis",
-    enabled: "an",
-    disabled: "aus",
-    findings: "Befunde",
-    editDetectors: "In den Optionen der Integration ändern",
-    lastRun: "Letzte Prüfung",
-    rainIn: "Regen erwartet in",
-    noRain: "Kein Regen erwartet",
-    noWeather: "Keine Wetter-Entität gewählt",
-    notLoaded: "Nudoro ist nicht eingerichtet oder nicht geladen.",
-    shadow: "Schatten",
-    min: "min",
-    liveText: "Nudoro benachrichtigt:",
-    noRecipients:
-      "Noch kein Empfänger: Niemand wird benachrichtigt. Füge einen auf der Seite der Integration hinzu (Empfänger hinzufügen).",
-    shadowHowTo: "Den Schattenmodus schaltest du mit dem Schalter am Nudoro-Gerät oder in den Optionen ab.",
-    delivery: "Zustellung",
-    recipients: "Empfänger",
-    admin: "Admin",
-    sentToday: "Pushes heute",
-    quietHours: "Ruhezeit",
-    digestAt: "Tagesbrief um",
-    budget: "Unterbrechungen pro Tag",
-    lastDigest: "Letzter Brief",
-    sendDigest: "Tagesbrief jetzt senden",
-    digestSent: "Tagesbriefe gesendet:",
-    pushed: "gepusht",
-    inDigest: "im Brief",
-    baselineWatched: "Sensoren beobachtet",
-    baselineReady: "bereit",
-    baselineLearning: "lernen noch",
-    baselineNoRecorder: "Braucht den Recorder mit Langzeitstatistik.",
-    addRecipient: "Empfänger hinzufügen",
-    coverageTitle: "Automatisch beobachtet",
-    coverageText: "Ohne Labels und Regeln. Das hat Nudoro bei dir gefunden:",
-    cov_alarms: "Wasser-, Rauch- und Gasmelder",
-    cov_motion: "Bewegungsmelder",
-    cov_openings: "Fenster, Türen und Tore",
-    cov_batteries: "Batterien",
-    cov_availability: "Geräte, die sich melden müssen",
-    cov_consumption: "Verbrauchssensoren mit Normalwerten",
-    cov_climate: "Raumklima-Sensoren mit Normalwerten",
-    cov_thermostats: "Thermostate",
-    cov_appliances: "Geräte mit „fertig“",
-    cov_daily_runs: "tägliche Läufe",
-    cov_cooling: "Kühl- und Gefriergeräte",
-    outdoorFound: "Außenthermometer:",
-    outdoorSuggested: "Vorschlag Außenthermometer:",
-    outdoorConfirmed: "bestätigt",
-    outdoorMissing: "Kein Außenthermometer gefunden. Wähle eines, damit Verbräuche wetterbereinigt geprüft werden:",
-    confirm: "Bestätigen",
-    chooseOther: "Anderes wählen …",
-    noOutdoor: "Keins",
-    ignore: "Gerät ignorieren",
-    ignoreConfirm: "Wirklich nie mehr beachten?",
-    ignoredTitle: "Ignoriert:",
-    watchAgain: "wieder beobachten",
-    weatherSensitive: "Folgen dem Wetter:",
-    thermostatsNoArea: "Thermostate ohne Bereich: Bereiche zuweisen, damit offene Fenster zugeordnet werden",
-  },
-};
+// Nudoro panel: what needs attention now, the history to rate it, hidden
+// findings and what Nudoro watches. Plain web component, no build step. Talks to
+// the integration through the nudoro/* WebSocket commands (admins only).
 
 const CATEGORIES = {
   en: {
@@ -368,6 +185,286 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+const STRINGS = {
+  en: {
+    title: "Nudoro",
+    subtitle: "Only what's notable",
+    refresh: "Refresh",
+    calm: "All calm",
+    calmSub: "Nothing needs your attention. Nudoro speaks up when something is notable.",
+    oneThing: "1 thing deserves your attention",
+    nThings: "{n} things deserve your attention",
+    criticalOne: "Critical: act now",
+    openSub: "Most important first. Tick off what you have seen.",
+    shadowPill: "Shadow mode: nobody is notified",
+    shadowHint:
+      "Nudoro only records what it would have said. Rate the findings, then switch shadow mode off on the Nudoro device or in the options.",
+    livePill: "Live",
+    liveTo: "notifies {names}",
+    noRecipientPill: "Live, but no recipient",
+    addRecipient: "Add recipient",
+    statWeek: "in 7 days",
+    statUnrated: "unrated",
+    statDetectors: "detectors on",
+    tabOpen: "Open",
+    tabLog: "History",
+    tabHidden: "Hidden",
+    tabDetectors: "Detectors",
+    helpful: "Helpful",
+    annoying: "Annoying",
+    acknowledge: "Got it",
+    later: "Later",
+    restore: "Show again",
+    more: "More",
+    ignore: "Ignore this device",
+    ignoreConfirm: "Tap again: never look at it again",
+    onlyUnrated: "Only unrated",
+    emptyOpen: "Nothing open. The house is quiet.",
+    emptyLog: "No findings in the last 7 days.",
+    emptyHidden: "Nothing hidden.",
+    emptyUnrated: "Everything rated. Thank you!",
+    today: "Today",
+    yesterday: "Yesterday",
+    since: "for",
+    endedAfter: "ended after",
+    acknowledged: "ticked off",
+    snoozedUntil: "hidden until",
+    pushed: "pushed",
+    inDigest: "in the brief",
+    shadow: "shadow",
+    critical: "Critical",
+    importance: "Importance",
+    whyTitle: "Why this importance?",
+    partUrgency: "Urgency",
+    partImportance: "Significance",
+    partCategory: "Category",
+    partActionable: "You can do something",
+    baseSum: "Sum",
+    repeats: "Already reported {n}× in the last 24 h",
+    ratings: "Your earlier ratings",
+    criticalFloor: "Critical: never below {n}",
+    result: "Result",
+    otherFactors: "Repeats and ratings",
+    thresholdsText:
+      "From {immediate} a push comes at once, from {next_moment} at the next good moment, from {digest} in the daily brief, below that only here.",
+    enabled: "on",
+    disabled: "off",
+    findingsN: "{n} findings",
+    helpfulN: "{n} helpful",
+    annoyingN: "{n} annoying",
+    editDetectors: "Change in the integration options",
+    lastRun: "Last check",
+    rainIn: "Rain expected in",
+    noRain: "No rain expected",
+    noWeather: "No weather entity selected",
+    notLoaded: "Nudoro is not set up or not loaded.",
+    min: "min",
+    coverageTitle: "Watched automatically",
+    coverageText: "No labels, rules or YAML. This is what Nudoro found in your home.",
+    cov_alarms: "safety detectors",
+    cov_motion: "motion sensors",
+    cov_openings: "windows, doors, gates",
+    cov_batteries: "batteries",
+    cov_availability: "devices that must report",
+    cov_consumption: "meters with normal values",
+    cov_climate: "room climate sensors",
+    cov_thermostats: "thermostats",
+    cov_appliances: "appliances",
+    cov_cooling: "fridges and freezers",
+    cov_daily_runs: "daily runs",
+    outdoorTitle: "Outdoor thermometer",
+    outdoorSuggested: "Suggestion",
+    outdoorConfirmed: "confirmed",
+    outdoorMissing: "None found. Pick one so consumption is checked against the weather.",
+    confirm: "Confirm",
+    chooseOther: "Choose another …",
+    noOutdoor: "None",
+    weatherSensitive: "Follow the weather",
+    thermostatsNoArea: "Thermostats without an area: {n}. Assign one so open windows can be matched.",
+    ignoredTitle: "Ignored",
+    watchAgain: "watch again",
+    baselineWatched: "{n} sensors watched",
+    baselineReady: "{n} ready",
+    baselineLearning: "{n} still learning",
+    baselineNoRecorder: "Needs the recorder with long-term statistics.",
+    delivery: "Delivery",
+    admin: "admin",
+    sentToday: "{n} pushes today",
+    quietHours: "Quiet hours",
+    digestAt: "Daily brief",
+    budget: "Interruptions per day",
+    lastDigest: "Last brief",
+    sendDigest: "Send daily brief now",
+    digestSent: "Daily briefs sent:",
+    noRecipients: "No recipient yet. Add one on the integration page.",
+  },
+  de: {
+    title: "Nudoro",
+    subtitle: "Nur, was zählt",
+    refresh: "Aktualisieren",
+    calm: "Alles ruhig",
+    calmSub: "Gerade braucht nichts deine Aufmerksamkeit. Nudoro meldet sich, wenn etwas bemerkenswert ist.",
+    oneThing: "1 Sache verdient deine Aufmerksamkeit",
+    nThings: "{n} Sachen verdienen deine Aufmerksamkeit",
+    criticalOne: "Kritisch: jetzt handeln",
+    openSub: "Das Wichtigste zuerst. Hake ab, was du gesehen hast.",
+    shadowPill: "Schattenmodus: niemand wird benachrichtigt",
+    shadowHint:
+      "Nudoro protokolliert nur, was es gesagt hätte. Bewerte die Befunde und schalte den Schattenmodus dann am Nudoro-Gerät oder in den Optionen aus.",
+    livePill: "Live",
+    liveTo: "benachrichtigt {names}",
+    noRecipientPill: "Live, aber ohne Empfänger",
+    addRecipient: "Empfänger hinzufügen",
+    statWeek: "in 7 Tagen",
+    statUnrated: "unbewertet",
+    statDetectors: "Detektoren an",
+    tabOpen: "Offen",
+    tabLog: "Verlauf",
+    tabHidden: "Ausgeblendet",
+    tabDetectors: "Detektoren",
+    helpful: "Hilfreich",
+    annoying: "Nervt",
+    acknowledge: "Abhaken",
+    later: "Später",
+    restore: "Wieder anzeigen",
+    more: "Mehr",
+    ignore: "Dieses Gerät ignorieren",
+    ignoreConfirm: "Nochmal tippen: nie mehr beachten",
+    onlyUnrated: "Nur unbewertete",
+    emptyOpen: "Nichts offen. Im Haus ist es ruhig.",
+    emptyLog: "Keine Befunde in den letzten 7 Tagen.",
+    emptyHidden: "Nichts ausgeblendet.",
+    emptyUnrated: "Alles bewertet. Danke!",
+    today: "Heute",
+    yesterday: "Gestern",
+    since: "seit",
+    endedAfter: "beendet nach",
+    acknowledged: "abgehakt",
+    snoozedUntil: "ausgeblendet bis",
+    pushed: "gepusht",
+    inDigest: "im Brief",
+    shadow: "Schatten",
+    critical: "Kritisch",
+    importance: "Wichtigkeit",
+    whyTitle: "Woher kommt die Wichtigkeit?",
+    partUrgency: "Dringlichkeit",
+    partImportance: "Bedeutung",
+    partCategory: "Kategorie",
+    partActionable: "Man kann etwas tun",
+    baseSum: "Summe",
+    repeats: "Schon {n}× in den letzten 24 h gemeldet",
+    ratings: "Deine bisherigen Bewertungen",
+    criticalFloor: "Kritisch: nie unter {n}",
+    result: "Ergebnis",
+    otherFactors: "Wiederholung und Bewertungen",
+    thresholdsText:
+      "Ab {immediate} kommt sofort ein Push, ab {next_moment} im nächsten passenden Moment, ab {digest} im Tagesbrief, darunter nur hier.",
+    enabled: "an",
+    disabled: "aus",
+    findingsN: "{n} Befunde",
+    helpfulN: "{n} hilfreich",
+    annoyingN: "{n} nervt",
+    editDetectors: "In den Optionen der Integration ändern",
+    lastRun: "Letzte Prüfung",
+    rainIn: "Regen erwartet in",
+    noRain: "Kein Regen erwartet",
+    noWeather: "Keine Wetter-Entität gewählt",
+    notLoaded: "Nudoro ist nicht eingerichtet oder nicht geladen.",
+    min: "min",
+    coverageTitle: "Automatisch beobachtet",
+    coverageText: "Ohne Labels, Regeln oder YAML. Das hat Nudoro bei dir gefunden.",
+    cov_alarms: "Sicherheitsmelder",
+    cov_motion: "Bewegungsmelder",
+    cov_openings: "Fenster, Türen, Tore",
+    cov_batteries: "Batterien",
+    cov_availability: "Geräte, die sich melden",
+    cov_consumption: "Zähler mit Normalwerten",
+    cov_climate: "Raumklima-Sensoren",
+    cov_thermostats: "Thermostate",
+    cov_appliances: "Haushaltsgeräte",
+    cov_cooling: "Kühl- und Gefriergeräte",
+    cov_daily_runs: "tägliche Läufe",
+    outdoorTitle: "Außenthermometer",
+    outdoorSuggested: "Vorschlag",
+    outdoorConfirmed: "bestätigt",
+    outdoorMissing: "Keins gefunden. Wähle eines, damit Verbräuche wetterbereinigt geprüft werden.",
+    confirm: "Bestätigen",
+    chooseOther: "Anderes wählen …",
+    noOutdoor: "Keins",
+    weatherSensitive: "Folgen dem Wetter",
+    thermostatsNoArea: "Thermostate ohne Bereich: {n}. Weise ihnen einen zu, damit offene Fenster zugeordnet werden.",
+    ignoredTitle: "Ignoriert",
+    watchAgain: "wieder beobachten",
+    baselineWatched: "{n} Sensoren beobachtet",
+    baselineReady: "{n} bereit",
+    baselineLearning: "{n} lernen noch",
+    baselineNoRecorder: "Braucht den Recorder mit Langzeitstatistik.",
+    delivery: "Zustellung",
+    admin: "Admin",
+    sentToday: "{n} Pushes heute",
+    quietHours: "Ruhezeit",
+    digestAt: "Tagesbrief",
+    budget: "Unterbrechungen pro Tag",
+    lastDigest: "Letzter Brief",
+    sendDigest: "Tagesbrief jetzt senden",
+    digestSent: "Tagesbriefe gesendet:",
+    noRecipients: "Noch kein Empfänger. Füge einen auf der Seite der Integration hinzu.",
+  },
+};
+
+const CATEGORY_COLORS = {
+  security: "#e5484d",
+  weather_building: "#0b84f3",
+  energy: "#f5a524",
+  household: "#12a594",
+  device_health: "#8e4ec6",
+  comfort: "#46a758",
+};
+
+const TIER_STYLE = {
+  critical: ["#e5484d", "mdi:alert-octagon"],
+  immediate: ["#e5484d", "mdi:bell-alert-outline"],
+  next_moment: ["#f76b15", "mdi:bell-ring-outline"],
+  digest: ["#0b84f3", "mdi:email-outline"],
+  pull_only: ["#8b8d98", "mdi:eye-outline"],
+  discard: ["#8b8d98", "mdi:minus-circle-outline"],
+};
+
+const DETECTOR_ICONS = {
+  window_rain: "mdi:weather-pouring",
+  open_too_long: "mdi:window-open-variant",
+  nobody_home_open: "mdi:home-export-outline",
+  battery_low: "mdi:battery-low",
+  unavailable: "mdi:lan-disconnect",
+  baseline: "mdi:chart-bell-curve-cumulative",
+  appliance_done: "mdi:washing-machine",
+  expected_run_missing: "mdi:pump-off",
+  stale: "mdi:thermometer-off",
+  heating_window: "mdi:radiator",
+  heating_ineffective: "mdi:radiator-off",
+  safety_alarm: "mdi:alarm-light-outline",
+  motion_away: "mdi:motion-sensor",
+  cooling_continuous: "mdi:fridge-alert-outline",
+};
+
+const COVERAGE_ICONS = {
+  alarms: "mdi:smoke-detector-variant",
+  motion: "mdi:motion-sensor",
+  openings: "mdi:window-closed-variant",
+  batteries: "mdi:battery-outline",
+  availability: "mdi:access-point-network",
+  consumption: "mdi:lightning-bolt-outline",
+  climate: "mdi:thermometer",
+  thermostats: "mdi:thermostat",
+  appliances: "mdi:washing-machine",
+  cooling: "mdi:fridge-outline",
+  daily_runs: "mdi:calendar-sync-outline",
+};
+
+function fill(text, values) {
+  return String(text).replace(/\{(\w+)\}/g, (_, key) => (key in values ? values[key] : `{${key}}`));
+}
+
 class NudoroPanel extends HTMLElement {
   constructor() {
     super();
@@ -376,7 +473,11 @@ class NudoroPanel extends HTMLElement {
     this._onlyUnrated = false;
     this._data = null;
     this._error = null;
+    this._notice = null;
     this._busy = new Set();
+    this._explain = new Set();
+    this._menu = null;
+    this._confirmIgnore = null;
     this.shadowRoot.addEventListener("click", (event) => this._onClick(event));
     this.shadowRoot.addEventListener("change", (event) => this._onChange(event));
   }
@@ -419,8 +520,13 @@ class NudoroPanel extends HTMLElement {
     return language.startsWith("de") ? "de" : "en";
   }
 
-  _t(key) {
-    return STRINGS[this._lang][key] ?? STRINGS.en[key] ?? key;
+  _t(key, values) {
+    const text = STRINGS[this._lang][key] ?? STRINGS.en[key] ?? key;
+    return values ? fill(text, values) : text;
+  }
+
+  _e(key, values) {
+    return escapeHtml(this._t(key, values));
   }
 
   async _load() {
@@ -453,6 +559,10 @@ class NudoroPanel extends HTMLElement {
     try {
       const result = await this._hass.callWS({ type: "nudoro/send_digest" });
       this._notice = `${this._t("digestSent")} ${result.sent}`;
+      setTimeout(() => {
+        this._notice = null;
+        this._render();
+      }, 8000);
     } catch (err) {
       this._error = err?.message || String(err);
     }
@@ -481,9 +591,18 @@ class NudoroPanel extends HTMLElement {
   _onClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) {
+      if (this._menu) {
+        this._menu = null;
+        this._confirmIgnore = null;
+        this._render();
+      }
       return;
     }
     const { action, id, value } = target.dataset;
+    if (action !== "menu" && action !== "ignore") {
+      this._menu = null;
+      this._confirmIgnore = null;
+    }
     if (action === "tab") {
       this._tab = value === "log-unrated" ? "log" : value;
       if (value === "log-unrated") {
@@ -494,6 +613,17 @@ class NudoroPanel extends HTMLElement {
       this._load();
     } else if (action === "only-unrated") {
       this._onlyUnrated = !this._onlyUnrated;
+      this._render();
+    } else if (action === "explain") {
+      if (this._explain.has(id)) {
+        this._explain.delete(id);
+      } else {
+        this._explain.add(id);
+      }
+      this._render();
+    } else if (action === "menu") {
+      this._menu = this._menu === id ? null : id;
+      this._confirmIgnore = null;
       this._render();
     } else if (action === "rate") {
       const finding = this._find(id);
@@ -512,6 +642,7 @@ class NudoroPanel extends HTMLElement {
         return;
       }
       this._confirmIgnore = null;
+      this._menu = null;
       this._setOption("nudoro/ignore", { entity_id: value });
     } else if (action === "unignore") {
       this._setOption("nudoro/ignore", { entity_id: value, ignore: false });
@@ -522,6 +653,8 @@ class NudoroPanel extends HTMLElement {
     } else if (action === "options") {
       history.pushState(null, "", "/config/integrations/integration/nudoro");
       window.dispatchEvent(new CustomEvent("location-changed"));
+    } else {
+      this._render();
     }
   }
 
@@ -557,12 +690,34 @@ class NudoroPanel extends HTMLElement {
     return `${Math.floor(hours / 24)} d`;
   }
 
+  _locale() {
+    return this._lang === "de" ? "de-DE" : "en-GB";
+  }
+
   _time(iso) {
-    return new Date(iso).toLocaleString(this._lang === "de" ? "de-DE" : "en-GB", {
+    return new Date(iso).toLocaleString(this._locale(), {
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
     });
+  }
+
+  _clock(iso) {
+    return new Date(iso).toLocaleTimeString(this._locale(), { hour: "2-digit", minute: "2-digit" });
+  }
+
+  _dayLabel(iso) {
+    const day = new Date(iso);
+    const today = new Date(this._data?.now || Date.now());
+    const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diff = Math.round((start(today) - start(day)) / 86400000);
+    if (diff === 0) {
+      return this._t("today");
+    }
+    if (diff === 1) {
+      return this._t("yesterday");
+    }
+    return day.toLocaleDateString(this._locale(), { weekday: "long", day: "numeric", month: "long" });
   }
 
   _render() {
@@ -572,15 +727,14 @@ class NudoroPanel extends HTMLElement {
       <div class="toolbar">
         <ha-menu-button></ha-menu-button>
         <img class="logo" src="${ICON_URL}" alt="">
-        <div class="main-title">${escapeHtml(this._t("title"))}
-          <span class="subtitle">${escapeHtml(this._t("subtitle"))}</span></div>
-        <button class="icon-button" data-action="refresh" title="${escapeHtml(this._t("refresh"))}">
+        <div class="main-title">${this._e("title")}<span class="subtitle">${this._e("subtitle")}</span></div>
+        <button class="icon-button" data-action="refresh" title="${this._e("refresh")}" aria-label="${this._e("refresh")}">
           <ha-icon icon="mdi:refresh"></ha-icon></button>
       </div>
       <div class="content">
-        ${this._error ? `<div class="banner error">${escapeHtml(this._error)}</div>` : ""}
-        ${this._notice ? `<div class="banner live">${escapeHtml(this._notice)}</div>` : ""}
-        ${data ? this._renderBody(data) : `<div class="loading">…</div>`}
+        ${this._error ? `<div class="banner error"><ha-icon icon="mdi:alert-circle-outline"></ha-icon>${escapeHtml(this._error)}</div>` : ""}
+        ${this._notice ? `<div class="banner ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${escapeHtml(this._notice)}</div>` : ""}
+        ${data ? this._renderBody(data) : `<div class="loading"><img src="${ICON_URL}" alt=""></div>`}
       </div>`;
     const menu = this.shadowRoot.querySelector("ha-menu-button");
     if (menu) {
@@ -590,45 +744,7 @@ class NudoroPanel extends HTMLElement {
   }
 
   _renderBody(data) {
-    if (this._notice && this._noticeShown && Date.now() - this._noticeShown > 8000) {
-      this._notice = null;
-    }
-    if (this._notice && !this._noticeShown) {
-      this._noticeShown = Date.now();
-    } else if (!this._notice) {
-      this._noticeShown = null;
-    }
     const unrated = data.log.filter((f) => !f.feedback).length;
-    const enabled = data.detectors.filter((d) => d.enabled).length;
-    const recipients = data.delivery?.recipients || [];
-    let banner;
-    if (data.shadow_mode) {
-      banner = `<div class="banner shadow"><ha-icon icon="mdi:eye-outline"></ha-icon>
-           <div><b>${escapeHtml(this._t("shadowOn"))}</b><br>${escapeHtml(this._t("shadowOnText"))}
-           <br><span class="hint">${escapeHtml(this._t("shadowHowTo"))}</span></div></div>`;
-    } else if (!recipients.length) {
-      banner = `<div class="banner shadow"><ha-icon icon="mdi:bell-off-outline"></ha-icon>
-           <div><b>${escapeHtml(this._t("shadowOff"))}</b><br>${escapeHtml(this._t("noRecipients"))}
-           <br><button class="link inline" data-action="options">${escapeHtml(this._t("addRecipient"))}</button></div></div>`;
-    } else {
-      banner = `<div class="banner live"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>
-           <div><b>${escapeHtml(this._t("shadowOff"))}</b><br>${escapeHtml(this._t("liveText"))}
-           ${escapeHtml(recipients.map((r) => r.name).join(", "))}</div></div>`;
-    }
-    const tiles = [
-      ["tileOpen", data.open.length, "open"],
-      ["tileWeek", data.log.length, "log"],
-      ["tileUnrated", unrated, "log-unrated"],
-      ["tileDetectors", `${enabled}/${data.detectors.length}`, "detectors"],
-    ]
-      .map(
-        ([label, value, tab]) => `
-        <button class="tile" data-action="tab" data-value="${tab}">
-          <span class="tile-value">${escapeHtml(value)}</span>
-          <span class="tile-label">${escapeHtml(this._t(label))}</span>
-        </button>`
-      )
-      .join("");
     const tabs = [
       ["open", "tabOpen", data.open.length],
       ["log", "tabLog", data.log.length],
@@ -636,123 +752,283 @@ class NudoroPanel extends HTMLElement {
       ["detectors", "tabDetectors", null],
     ]
       .map(
-        ([id, label, count]) => `
+        ([id, key, count]) => `
         <button class="tab ${this._tab === id ? "active" : ""}" data-action="tab" data-value="${id}">
-          ${escapeHtml(this._t(label))}${count === null ? "" : ` <span class="count">${count}</span>`}
-        </button>`
+          ${this._e(key)}${count ? `<span class="count">${count}</span>` : ""}</button>`,
       )
       .join("");
-    let list;
-    if (this._tab === "open") {
-      list = this._renderList(data.open, "open", "emptyOpen");
-    } else if (this._tab === "log") {
-      const entries = this._onlyUnrated ? data.log.filter((f) => !f.feedback) : data.log;
-      list = `
-        <label class="filter">
-          <input type="checkbox" data-action="only-unrated" ${this._onlyUnrated ? "checked" : ""}>
-          ${escapeHtml(this._t("onlyUnrated"))}
-        </label>
-        ${this._renderList(entries, "log", this._onlyUnrated ? "emptyUnrated" : "emptyLog")}`;
+    let body;
+    if (this._tab === "log") {
+      body = this._renderLog(data);
     } else if (this._tab === "hidden") {
-      list = this._renderList(data.hidden, "hidden", "emptyHidden");
+      body = this._renderList(data.hidden, "hidden", "emptyHidden");
+    } else if (this._tab === "detectors") {
+      body = this._renderDetectors(data);
     } else {
-      list = this._renderDetectors(data);
+      body = this._renderList(data.open, "open", "emptyOpen");
     }
-    return `${banner}<div class="tiles">${tiles}</div><div class="tabs">${tabs}</div>
-      <div class="list">${list}</div>${this._renderFooter(data)}`;
+    return `
+      ${this._renderHero(data, unrated)}
+      <nav class="tabs" role="tablist">${tabs}</nav>
+      <section class="panel-body">${body}</section>
+      ${this._renderFooter(data)}`;
+  }
+
+  _renderHero(data, unrated) {
+    const open = data.open.length;
+    const critical = data.open.some((f) => f.severity === "critical");
+    const state = critical ? "alert" : open ? "attention" : "calm";
+    const icon = critical ? "mdi:alert-octagon" : open ? "mdi:bell-badge-outline" : "mdi:home-heart";
+    let headline;
+    if (critical) {
+      headline = this._t("criticalOne");
+    } else if (open === 0) {
+      headline = this._t("calm");
+    } else if (open === 1) {
+      headline = this._t("oneThing");
+    } else {
+      headline = this._t("nThings", { n: open });
+    }
+    const recipients = data.delivery?.recipients || [];
+    let mode;
+    if (data.shadow_mode) {
+      mode = `<span class="pill amber"><ha-icon icon="mdi:eye-outline"></ha-icon>${this._e("shadowPill")}</span>`;
+    } else if (!recipients.length) {
+      mode = `<button class="pill amber" data-action="options"><ha-icon icon="mdi:bell-off-outline"></ha-icon>${this._e("noRecipientPill")} · ${this._e("addRecipient")}</button>`;
+    } else {
+      mode = `<span class="pill green"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>${this._e("livePill")} · ${this._e("liveTo", {
+        names: recipients.map((r) => r.name).join(", "),
+      })}</span>`;
+    }
+    const enabled = data.detectors.filter((d) => d.enabled).length;
+    const stats = [
+      `<button class="stat" data-action="tab" data-value="log"><b>${data.log.length}</b> ${this._e("statWeek")}</button>`,
+      `<button class="stat ${unrated ? "highlight" : ""}" data-action="tab" data-value="log-unrated"><b>${unrated}</b> ${this._e("statUnrated")}</button>`,
+      `<button class="stat" data-action="tab" data-value="detectors"><b>${enabled}/${data.detectors.length}</b> ${this._e("statDetectors")}</button>`,
+    ].join("");
+    return `
+      <section class="hero ${state}">
+        <div class="hero-icon"><ha-icon icon="${icon}"></ha-icon></div>
+        <div class="hero-text">
+          <h1>${escapeHtml(headline)}</h1>
+          <p>${this._e(open ? "openSub" : "calmSub")}</p>
+          <div class="hero-meta">${mode}</div>
+          ${data.shadow_mode ? `<p class="hint">${this._e("shadowHint")}</p>` : ""}
+          <div class="stats">${stats}</div>
+        </div>
+      </section>`;
   }
 
   _renderList(findings, mode, emptyKey) {
     if (!findings.length) {
-      return `<div class="empty">${escapeHtml(this._t(emptyKey))}</div>`;
+      return this._empty(emptyKey);
     }
-    return findings.map((finding) => this._renderFinding(finding, mode)).join("");
+    return findings.map((f) => this._renderFinding(f, mode)).join("");
+  }
+
+  _renderLog(data) {
+    const findings = this._onlyUnrated ? data.log.filter((f) => !f.feedback) : data.log;
+    const filter = `
+      <div class="filters">
+        <button class="filter ${this._onlyUnrated ? "on" : ""}" data-action="only-unrated">
+          <ha-icon icon="${this._onlyUnrated ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline"}"></ha-icon>${this._e("onlyUnrated")}</button>
+      </div>`;
+    if (!findings.length) {
+      return filter + this._empty(this._onlyUnrated ? "emptyUnrated" : "emptyLog");
+    }
+    const groups = [];
+    for (const finding of findings) {
+      const label = this._dayLabel(finding.detected_at);
+      const last = groups[groups.length - 1];
+      if (last && last.label === label) {
+        last.items.push(finding);
+      } else {
+        groups.push({ label, items: [finding] });
+      }
+    }
+    return (
+      filter +
+      groups
+        .map(
+          (group) => `<h2 class="day">${escapeHtml(group.label)}</h2>
+            ${group.items.map((f) => this._renderFinding(f, "log")).join("")}`,
+        )
+        .join("")
+    );
+  }
+
+  _empty(key) {
+    return `<div class="empty"><img src="${ICON_URL}" alt=""><p>${this._e(key)}</p></div>`;
+  }
+
+  _status(f) {
+    if (f.closed_at) {
+      return `${this._t("endedAfter")} ${this._duration(f.detected_at, f.closed_at)}`;
+    }
+    if (f.acknowledged_at) {
+      return this._t("acknowledged");
+    }
+    if (f.snoozed_until && new Date(f.snoozed_until) > new Date()) {
+      return `${this._t("snoozedUntil")} ${this._clock(f.snoozed_until)}`;
+    }
+    return `${this._t("since")} ${this._duration(f.detected_at, this._data.now)}`;
   }
 
   _renderFinding(f, mode) {
     const lang = this._lang;
-    const busy = this._busy.has(f.uid);
-    const meta = [
-      CATEGORIES[lang][f.category] || f.category,
-      ...(f.areas || []),
-      f.tier ? TIERS[lang][f.tier] || f.tier : null,
-    ].filter(Boolean);
-    let status;
-    if (f.closed_at) {
-      status = `${this._t("endedAfter")} ${this._duration(f.detected_at, f.closed_at)}`;
-    } else if (f.acknowledged_at) {
-      status = this._t("acknowledged");
-    } else if (f.snoozed_until && new Date(f.snoozed_until) > new Date()) {
-      status = `${this._t("snoozedUntil")} ${this._time(f.snoozed_until)}`;
-    } else {
-      status = `${this._t("since")} ${this._duration(f.detected_at, this._data.now)}`;
-    }
-    const rate = (value, icon, label) => `
-      <button class="chip ${f.feedback === value ? `selected ${value}` : ""}" data-action="rate"
-        data-id="${escapeHtml(f.uid)}" data-value="${value}" ${busy ? "disabled" : ""}>
-        <ha-icon icon="${icon}"></ha-icon>${escapeHtml(this._t(label))}</button>`;
-    const action = (name, icon, label) => `
-      <button class="chip" data-action="${name}" data-id="${escapeHtml(f.uid)}" ${busy ? "disabled" : ""}>
-        <ha-icon icon="${icon}"></ha-icon>${escapeHtml(this._t(label))}</button>`;
-    let actions = rate("helpful", "mdi:thumb-up-outline", "helpful") +
-      rate("annoying", "mdi:thumb-down-outline", "annoying");
+    const busy = this._busy.has(f.uid) ? "disabled" : "";
+    const uid = escapeHtml(f.uid);
+    const color = CATEGORY_COLORS[f.category] || "#8b8d98";
+    const tierKey = f.severity === "critical" ? "critical" : f.tier || "pull_only";
+    const [tierColor, tierIcon] = TIER_STYLE[tierKey] || TIER_STYLE.pull_only;
+    const tierLabel = tierKey === "critical" ? this._t("critical") : TIERS[lang][tierKey] || tierKey;
+    const score = f.score === null || f.score === undefined ? null : Math.round(f.score * 100);
+    const meta = [...(f.areas || []), this._status(f)].filter(Boolean).map(escapeHtml).join(" · ");
+    const category = escapeHtml(CATEGORIES[lang][f.category] || f.category);
+    const tags = [
+      f.shadow ? `<span class="tag">${this._e("shadow")}</span>` : "",
+      f.delivered ? `<span class="tag on">${this._e("pushed")}</span>` : "",
+      f.in_digest ? `<span class="tag on">${this._e("inDigest")}</span>` : "",
+    ].join("");
+    const importance =
+      score === null
+        ? ""
+        : `<button class="importance" data-action="explain" data-id="${uid}" aria-expanded="${this._explain.has(f.uid)}">
+            <span class="meter" style="--tier:${tierColor}"><span style="width:${score}%"></span></span>
+            <span>${this._e("importance")} <b>${score}</b></span>
+            <ha-icon icon="${this._explain.has(f.uid) ? "mdi:chevron-up" : "mdi:information-outline"}"></ha-icon>
+          </button>`;
+    let primary = "";
     if (mode === "open") {
-      actions += action("acknowledge", "mdi:check", "acknowledge") +
-        action("later", "mdi:clock-outline", "later");
+      primary = `
+        <button class="btn primary" data-action="acknowledge" data-id="${uid}" ${busy}><ha-icon icon="mdi:check"></ha-icon>${this._e("acknowledge")}</button>
+        <button class="btn" data-action="later" data-id="${uid}" ${busy}><ha-icon icon="mdi:clock-outline"></ha-icon>${this._e("later")}</button>`;
     } else if (mode === "hidden") {
-      actions += action("restore", "mdi:eye-outline", "restore");
+      primary = `<button class="btn" data-action="restore" data-id="${uid}" ${busy}><ha-icon icon="mdi:eye-outline"></ha-icon>${this._e("restore")}</button>`;
     }
+    const rate = (value, icon, filled, key) => `
+      <button class="icon-btn ${f.feedback === value ? `rated ${value}` : ""}" data-action="rate" data-id="${uid}" data-value="${value}"
+        title="${this._e(key)}" aria-label="${this._e(key)}" aria-pressed="${f.feedback === value}" ${busy}>
+        <ha-icon icon="${f.feedback === value ? filled : icon}"></ha-icon></button>`;
     const target = (f.entity_ids || [])[0];
-    if (target && mode !== "hidden") {
-      const asking = this._confirmIgnore === f.uid;
-      actions += `<button class="chip ${asking ? "selected annoying" : ""}" data-action="ignore"
-        data-id="${escapeHtml(f.uid)}" data-value="${escapeHtml(target)}">
-        <ha-icon icon="mdi:eye-off-outline"></ha-icon>${escapeHtml(this._t(asking ? "ignoreConfirm" : "ignore"))}</button>`;
-    }
-    const score = f.score === null || f.score === undefined ? "" : Math.round(f.score * 100);
+    const menuOpen = this._menu === f.uid;
+    const asking = this._confirmIgnore === f.uid;
+    const more = target
+      ? `<div class="more">
+          <button class="icon-btn" data-action="menu" data-id="${uid}" title="${this._e("more")}" aria-label="${this._e("more")}" aria-expanded="${menuOpen}">
+            <ha-icon icon="mdi:dots-vertical"></ha-icon></button>
+          ${
+            menuOpen
+              ? `<div class="menu" role="menu"><button class="menu-item ${asking ? "danger" : ""}" data-action="ignore" data-id="${uid}" data-value="${escapeHtml(target)}">
+                  <ha-icon icon="mdi:eye-off-outline"></ha-icon>${this._e(asking ? "ignoreConfirm" : "ignore")}</button></div>`
+              : ""
+          }
+        </div>`
+      : "";
     return `
-      <div class="card ${f.severity === "critical" ? "critical" : ""}">
-        <div class="card-head">
-          <ha-icon class="cat ${escapeHtml(f.category)}" icon="${ICONS[f.category] || "mdi:information-outline"}"></ha-icon>
-          <div class="card-text">
+      <article class="card finding ${tierKey === "critical" ? "critical" : ""} ${f.closed_at ? "closed" : ""}" style="--cat:${color}">
+        <div class="finding-head">
+          <div class="cat-icon"><ha-icon icon="${ICONS[f.category] || "mdi:information-outline"}"></ha-icon></div>
+          <div class="finding-text">
+            <div class="eyebrow"><span class="tier" style="--tier:${tierColor}"><ha-icon icon="${tierIcon}"></ha-icon>${escapeHtml(tierLabel)}</span><span class="category">${category}</span></div>
             <div class="reason">${escapeHtml(this._reason(f))}</div>
-            <div class="meta">${meta.map(escapeHtml).join(" · ")}</div>
-            <div class="meta">${escapeHtml(status)} · ${escapeHtml(this._time(f.detected_at))}${f.shadow ? ` · <span class="tag">${escapeHtml(this._t("shadow"))}</span>` : ""}${f.delivered ? ` · <span class="tag on">${escapeHtml(this._t("pushed"))}</span>` : ""}${f.in_digest ? ` · <span class="tag on">${escapeHtml(this._t("inDigest"))}</span>` : ""}</div>
+            <div class="meta">${meta}${tags ? ` ${tags}` : ""}</div>
           </div>
-          <div class="score" title="Score">${score}</div>
         </div>
-        <div class="actions">${actions}</div>
+        ${importance}
+        ${this._explain.has(f.uid) ? this._renderExplanation(f, tierLabel) : ""}
+        <div class="actions">
+          <div class="primary-actions">${primary}</div>
+          <div class="secondary-actions">
+            ${rate("helpful", "mdi:thumb-up-outline", "mdi:thumb-up", "helpful")}
+            ${rate("annoying", "mdi:thumb-down-outline", "mdi:thumb-down", "annoying")}
+            ${more}
+          </div>
+        </div>
+      </article>`;
+  }
+
+  _renderExplanation(f, tierLabel) {
+    const e = f.explanation;
+    if (!e) {
+      return "";
+    }
+    const lang = this._lang;
+    const fmt = (value) => Number(value).toLocaleString(this._locale(), { maximumFractionDigits: 2 });
+    const rows = [
+      ["partUrgency", "urgency"],
+      ["partImportance", "importance"],
+      ["partCategory", "category"],
+      ["partActionable", "actionable"],
+    ]
+      .map(([label, key]) => {
+        const value = e.parts[key];
+        const max = e.max[key] || 1;
+        return `<div class="part"><span>${this._e(label)}</span>
+          <span class="part-bar"><span style="width:${Math.round((value / max) * 100)}%"></span></span>
+          <span class="part-value">${fmt(value)} / ${fmt(max)}</span></div>`;
+      })
+      .join("");
+    const factors = [];
+    if (e.repeats > 0) {
+      factors.push(`<div class="factor"><span>${this._e("repeats", { n: e.repeats })}</span><b>× ${fmt(e.novelty)}</b></div>`);
+    }
+    if (e.feedback !== 1) {
+      factors.push(`<div class="factor"><span>${this._e("ratings")}</span><b>× ${fmt(e.feedback)}</b></div>`);
+    }
+    const expected = e.base * e.novelty * e.feedback;
+    if (!e.critical_floor && e.score !== null && Math.abs(expected - e.score) > 2 && expected > 0) {
+      // Findings from before 0.7 did not store their factors.
+      factors.push(`<div class="factor"><span>${this._e("otherFactors")}</span><b>× ${fmt(e.score / expected)}</b></div>`);
+    }
+    if (e.critical_floor) {
+      factors.push(`<div class="factor"><span>${this._e("criticalFloor", { n: e.critical_floor })}</span><b>≥ ${e.critical_floor}</b></div>`);
+    }
+    const thresholds = this._data?.thresholds || { immediate: 75, next_moment: 55, digest: 35 };
+    return `
+      <div class="explain">
+        <div class="explain-title">${this._e("whyTitle")}</div>
+        ${rows}
+        <div class="factor sum"><span>${this._e("baseSum")}</span><b>${fmt(e.base)}</b></div>
+        ${factors.join("")}
+        <div class="factor result"><span>${this._e("result")}</span><b>${e.score ?? "–"} → ${escapeHtml(tierLabel)}</b></div>
+        <p class="explain-note">${this._e("thresholdsText", thresholds)}</p>
       </div>`;
   }
 
   _renderDetectors(data) {
     const lang = this._lang;
-    const cards = data.detectors
+    const rows = data.detectors
       .map((d) => {
         const [name, description] = DETECTORS[lang][d.id] || [d.id, ""];
-        const rated = d.helpful + d.annoying;
-        const helpfulShare = rated ? Math.round((d.helpful / rated) * 100) : 0;
+        const stats = d.stats || {};
+        const rated = (stats.helpful || 0) + (stats.annoying || 0);
+        const share = rated ? Math.round((stats.helpful / rated) * 100) : 0;
+        const counts = [
+          this._t("findingsN", { n: stats.total || 0 }),
+          stats.helpful ? this._t("helpfulN", { n: stats.helpful }) : null,
+          stats.annoying ? this._t("annoyingN", { n: stats.annoying }) : null,
+        ]
+          .filter(Boolean)
+          .map(escapeHtml)
+          .join(" · ");
         return `
-          <div class="card ${d.enabled ? "" : "off"}">
-            <div class="card-head">
-              <div class="card-text">
-                <div class="reason">${escapeHtml(name)}
-                  <span class="tag ${d.enabled ? "on" : ""}">${escapeHtml(this._t(d.enabled ? "enabled" : "disabled"))}</span></div>
-                <div class="meta">${escapeHtml(description)}</div>
-              </div>
+          <div class="detector ${d.enabled ? "" : "off"}">
+            <div class="det-icon"><ha-icon icon="${DETECTOR_ICONS[d.id] || "mdi:radar"}"></ha-icon></div>
+            <div class="det-text">
+              <div class="det-name">${escapeHtml(name)}<span class="state ${d.enabled ? "on" : ""}">${this._e(d.enabled ? "enabled" : "disabled")}</span></div>
+              <div class="meta">${escapeHtml(description)}</div>
+              <div class="meta">${counts}</div>
+              ${d.id === "baseline" && d.enabled ? this._renderBaseline(data.baseline) : ""}
+              ${rated ? `<div class="ratio"><span style="width:${share}%"></span></div>` : ""}
             </div>
-            <div class="stats">
-              <span><b>${d.total}</b> ${escapeHtml(this._t("findings"))}</span>
-              <span><ha-icon icon="mdi:thumb-up-outline"></ha-icon> ${d.helpful}</span>
-              <span><ha-icon icon="mdi:thumb-down-outline"></ha-icon> ${d.annoying}</span>
-              <span>${escapeHtml(this._t("tileUnrated"))}: ${d.unrated}</span>
-            </div>
-            ${d.id === "baseline" && d.enabled ? this._renderBaseline(data.baseline) : ""}
-            ${rated ? `<div class="bar"><div class="bar-fill" style="width:${helpfulShare}%"></div></div>` : ""}
           </div>`;
       })
       .join("");
-    return `${this._renderCoverage(data.coverage)}${cards}<button class="link" data-action="options">${escapeHtml(this._t("editDetectors"))}</button>
+    return `
+      ${this._renderCoverage(data.coverage)}
+      <div class="card list">${rows}</div>
+      <button class="link" data-action="options"><ha-icon icon="mdi:cog-outline"></ha-icon>${this._e("editDetectors")}</button>
       ${this._renderDelivery(data)}`;
   }
 
@@ -761,54 +1037,65 @@ class NudoroPanel extends HTMLElement {
       return "";
     }
     const keys = ["alarms", "motion", "openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "cooling", "daily_runs"];
-    const items = keys
-      .filter((k) => cov[k])
-      .map((k) => `<span class="cov"><b>${cov[k]}</b> ${escapeHtml(this._t(`cov_${k}`))}</span>`)
+    const tiles = keys
+      .filter((key) => cov[key])
+      .map(
+        (key) => `<div class="cov-tile"><ha-icon icon="${COVERAGE_ICONS[key]}"></ha-icon>
+          <b>${cov[key]}</b><span>${this._e(`cov_${key}`)}</span></div>`,
+      )
       .join("");
-    const notes = [this._renderOutdoor(cov)];
+    const extra = [];
+    const noArea = (cov.thermostats || 0) - (cov.thermostats_with_area || 0);
     if (cov.weather_sensitive?.length) {
-      notes.push(`${escapeHtml(this._t("weatherSensitive"))} ${escapeHtml(cov.weather_sensitive.join(", "))}`);
+      extra.push(`<div class="cov-row"><ha-icon icon="mdi:weather-snowy-rainy"></ha-icon><span>${this._e("weatherSensitive")}: ${escapeHtml(cov.weather_sensitive.join(", "))}</span></div>`);
     }
-    const noArea = cov.thermostats - cov.thermostats_with_area;
     if (noArea > 0) {
-      notes.push(`${noArea} ${escapeHtml(this._t("thermostatsNoArea"))}`);
+      extra.push(`<div class="cov-row warn"><ha-icon icon="mdi:map-marker-question-outline"></ha-icon><span>${this._e("thermostatsNoArea", { n: noArea })}</span></div>`);
     }
     if (cov.ignored?.length) {
       const names = cov.ignored
         .map(
-          (id) => `${escapeHtml(this._hass?.states?.[id]?.attributes?.friendly_name || id)}
-            <button class="link inline" data-action="unignore" data-value="${escapeHtml(id)}">${escapeHtml(this._t("watchAgain"))}</button>`,
+          (id) => `<span class="ignored">${escapeHtml(this._hass?.states?.[id]?.attributes?.friendly_name || id)}
+            <button class="link inline" data-action="unignore" data-value="${escapeHtml(id)}">${this._e("watchAgain")}</button></span>`,
         )
-        .join(" · ");
-      notes.push(`${escapeHtml(this._t("ignoredTitle"))} ${names}`);
+        .join("");
+      extra.push(`<div class="cov-row"><ha-icon icon="mdi:eye-off-outline"></ha-icon><span>${this._e("ignoredTitle")}: ${names}</span></div>`);
     }
-    return `<div class="card coverage"><div class="card-title">${escapeHtml(this._t("coverageTitle"))}</div>
-      <div class="meta">${escapeHtml(this._t("coverageText"))}</div>
-      <div class="covs">${items}</div>
-      ${notes.map((n) => `<div class="meta">${n}</div>`).join("")}</div>`;
+    return `
+      <div class="card coverage">
+        <div class="card-title"><ha-icon icon="mdi:radar"></ha-icon>${this._e("coverageTitle")}</div>
+        <p class="meta">${this._e("coverageText")}</p>
+        <div class="cov-grid">${tiles}</div>
+        ${this._renderOutdoor(cov)}
+        ${extra.join("")}
+      </div>`;
   }
 
   _renderOutdoor(cov) {
     const candidates = cov.outdoor_candidates || [];
-    const options = [`<option value="">${escapeHtml(this._t("chooseOther"))}</option>`]
+    const options = [`<option value="">${this._e("chooseOther")}</option>`]
       .concat(
         candidates
           .filter((c) => c.entity_id !== cov.outdoor_entity)
           .map((c) => `<option value="${escapeHtml(c.entity_id)}">${escapeHtml(c.name)}</option>`),
       )
-      .concat(cov.outdoor_confirmed ? [`<option value="-">${escapeHtml(this._t("noOutdoor"))}</option>`] : [])
+      .concat(cov.outdoor_confirmed ? [`<option value="-">${this._e("noOutdoor")}</option>`] : [])
       .join("");
     const select = candidates.length ? `<select class="pick" data-change="outdoor">${options}</select>` : "";
+    let body;
     if (!cov.outdoor_entity) {
-      return `${escapeHtml(this._t("outdoorMissing"))} ${select}`;
+      body = `<span class="meta">${this._e("outdoorMissing")}</span>`;
+    } else if (cov.outdoor_confirmed) {
+      body = `<b>${escapeHtml(cov.outdoor || cov.outdoor_entity)}</b><span class="tag on">${this._e("outdoorConfirmed")}</span>`;
+    } else {
+      body = `<span class="tag amber">${this._e("outdoorSuggested")}</span><b>${escapeHtml(cov.outdoor || cov.outdoor_entity)}</b>
+        <button class="btn primary small" data-action="confirm-outdoor" data-value="${escapeHtml(cov.outdoor_entity)}"><ha-icon icon="mdi:check"></ha-icon>${this._e("confirm")}</button>`;
     }
-    const name = `<b>${escapeHtml(cov.outdoor || cov.outdoor_entity)}</b>`;
-    if (cov.outdoor_confirmed) {
-      return `${escapeHtml(this._t("outdoorFound"))} ${name} <span class="tag on">${escapeHtml(this._t("outdoorConfirmed"))}</span> ${select}`;
-    }
-    return `${escapeHtml(this._t("outdoorSuggested"))} ${name}
-      <button class="chip" data-action="confirm-outdoor" data-value="${escapeHtml(cov.outdoor_entity)}">
-      <ha-icon icon="mdi:check"></ha-icon>${escapeHtml(this._t("confirm"))}</button> ${select}`;
+    return `
+      <div class="outdoor">
+        <div class="outdoor-title"><ha-icon icon="mdi:thermometer-lines"></ha-icon>${this._e("outdoorTitle")}</div>
+        <div class="outdoor-body">${body}${select}</div>
+      </div>`;
   }
 
   _renderBaseline(baseline) {
@@ -816,13 +1103,16 @@ class NudoroPanel extends HTMLElement {
       return "";
     }
     if (!baseline.available) {
-      return `<div class="meta">${escapeHtml(this._t("baselineNoRecorder"))}</div>`;
+      return `<div class="meta">${this._e("baselineNoRecorder")}</div>`;
     }
-    return `<div class="stats">
-        <span><b>${baseline.watched}</b> ${escapeHtml(this._t("baselineWatched"))}</span>
-        <span>${baseline.ready} ${escapeHtml(this._t("baselineReady"))}</span>
-        <span>${baseline.learning} ${escapeHtml(this._t("baselineLearning"))}</span>
-      </div>`;
+    return `<div class="meta">${[
+      this._t("baselineWatched", { n: baseline.watched }),
+      this._t("baselineReady", { n: baseline.ready }),
+      baseline.learning ? this._t("baselineLearning", { n: baseline.learning }) : null,
+    ]
+      .filter(Boolean)
+      .map(escapeHtml)
+      .join(" · ")}</div>`;
   }
 
   _renderDelivery(data) {
@@ -833,27 +1123,30 @@ class NudoroPanel extends HTMLElement {
     const people = delivery.recipients.length
       ? delivery.recipients
           .map(
-            (r) => `<div class="row"><ha-icon icon="mdi:cellphone"></ha-icon>
-              <span class="grow">${escapeHtml(r.name)}${r.admin ? ` <span class="tag on">${escapeHtml(this._t("admin"))}</span>` : ""}
-              <span class="meta">${escapeHtml(r.admin ? "" : r.categories.map((c) => CATEGORIES[this._lang][c] || c).join(", "))}</span></span>
-              <span class="meta">${r.sent_today} ${escapeHtml(this._t("sentToday"))}</span></div>`,
+            (r) => `<div class="person"><div class="avatar">${escapeHtml((r.name || "?").slice(0, 1).toUpperCase())}</div>
+              <div class="person-text"><div><b>${escapeHtml(r.name)}</b>${r.admin ? `<span class="tag on">${this._e("admin")}</span>` : ""}</div>
+              <div class="meta">${escapeHtml(r.admin ? "" : r.categories.map((c) => CATEGORIES[this._lang][c] || c).join(", "))}</div></div>
+              <span class="meta">${this._e("sentToday", { n: r.sent_today })}</span></div>`,
           )
           .join("")
-      : `<div class="meta">${escapeHtml(this._t("noRecipients"))}</div>`;
+      : `<p class="meta">${this._e("noRecipients")}</p>`;
     const facts = [
-      `${this._t("quietHours")}: ${delivery.quiet_start}–${delivery.quiet_end}`,
-      `${this._t("digestAt")} ${delivery.digest_time}`,
-      `${this._t("budget")}: ${delivery.daily_budget}`,
+      ["mdi:weather-night", this._t("quietHours"), `${delivery.quiet_start}–${delivery.quiet_end}`],
+      ["mdi:email-outline", this._t("digestAt"), delivery.digest_time],
+      ["mdi:bell-cog-outline", this._t("budget"), String(delivery.daily_budget)],
     ];
     if (delivery.last_digest) {
-      facts.push(`${this._t("lastDigest")}: ${this._time(delivery.last_digest)}`);
+      facts.push(["mdi:history", this._t("lastDigest"), this._time(delivery.last_digest)]);
     }
     const canSend = !delivery.shadow_mode && delivery.recipients.length;
-    return `<h3 class="section">${escapeHtml(this._t("delivery"))}</h3>
-      <div class="card">${people}
-        <div class="meta facts">${facts.map(escapeHtml).join(" · ")}</div>
-        ${canSend ? `<div class="actions"><button class="chip" data-action="send-digest">
-          <ha-icon icon="mdi:email-fast-outline"></ha-icon>${escapeHtml(this._t("sendDigest"))}</button></div>` : ""}
+    return `
+      <div class="card delivery">
+        <div class="card-title"><ha-icon icon="mdi:send-outline"></ha-icon>${this._e("delivery")}</div>
+        ${people}
+        <div class="facts">${facts
+          .map(([icon, label, value]) => `<div class="fact"><ha-icon icon="${icon}"></ha-icon><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`)
+          .join("")}</div>
+        ${canSend ? `<button class="btn" data-action="send-digest"><ha-icon icon="mdi:email-fast-outline"></ha-icon>${this._e("sendDigest")}</button>` : ""}
       </div>`;
   }
 
@@ -864,12 +1157,12 @@ class NudoroPanel extends HTMLElement {
     }
     if (!data.weather_entity) {
       parts.push(this._t("noWeather"));
-    } else if (data.rain_expected_in_minutes === null) {
-      parts.push(this._t("noRain"));
-    } else {
+    } else if (data.rain_expected_in_minutes !== null && data.rain_expected_in_minutes !== undefined) {
       parts.push(`${this._t("rainIn")} ${data.rain_expected_in_minutes} ${this._t("min")}`);
+    } else {
+      parts.push(this._t("noRain"));
     }
-    return `<div class="footer">${parts.map(escapeHtml).join(" · ")}</div>`;
+    return `<footer>${parts.map(escapeHtml).join(" · ")}</footer>`;
   }
 }
 
@@ -879,130 +1172,258 @@ const STYLES = `
     min-height: 100vh;
     background: var(--primary-background-color);
     color: var(--primary-text-color);
-    font-family: var(--ha-font-family-body, Roboto, Noto, sans-serif);
+    font-family: var(--paper-font-body1_-_font-family, inherit);
+    --radius: var(--ha-card-border-radius, 16px);
+    --surface: var(--card-background-color, #fff);
+    --muted: var(--secondary-text-color);
+    --line: var(--divider-color, rgba(0, 0, 0, 0.12));
+    --accent: var(--primary-color);
   }
+  * { box-sizing: border-box; }
+  ha-icon { --mdc-icon-size: 20px; flex: none; }
+  button { font: inherit; color: inherit; }
   .toolbar {
-    display: flex;
-    align-items: center;
-    height: var(--header-height, 56px);
-    padding: 0 12px;
+    position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px;
+    height: var(--header-height, 56px); padding: 0 12px;
     background: var(--app-header-background-color, var(--primary-color));
-    color: var(--app-header-text-color, var(--text-primary-color, #fff));
+    color: var(--app-header-text-color, #fff);
     border-bottom: var(--app-header-border-bottom, none);
-    position: sticky;
-    top: 0;
-    z-index: 2;
   }
-  .main-title { flex: 1; font-size: 20px; margin-left: 8px; }
-  .logo { width: 28px; height: 28px; margin-left: 4px; border-radius: 7px; }
-  .hint { font-size: 13px; opacity: 0.85; }
-  .section { font-size: 16px; font-weight: 500; margin: 24px 4px 8px; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
-  .row .grow { flex: 1; }
-  .facts { margin-top: 8px; }
-  .coverage .card-title { font-weight: 500; margin-bottom: 4px; }
-  .covs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; }
-  .cov { font-size: 14px; }
-  .coverage .meta { margin-top: 6px; line-height: 2; }
-  .pick { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--divider-color);
-    background: var(--card-background-color); color: var(--primary-text-color); }
-  .link.inline { padding: 4px 0; margin: 0; }
-  .subtitle { font-size: 13px; opacity: 0.8; margin-left: 8px; }
-  .icon-button {
-    background: none; border: none; color: inherit; cursor: pointer;
-    padding: 8px; border-radius: 50%;
+  .logo { width: 30px; height: 30px; border-radius: 8px; }
+  .main-title { flex: 1; font-size: 20px; font-weight: 400; display: flex; align-items: baseline; gap: 10px; }
+  .subtitle { font-size: 13px; opacity: 0.75; }
+  .icon-button { background: none; border: 0; cursor: pointer; padding: 8px; border-radius: 50%; color: inherit; }
+  .icon-button:hover { background: rgba(255, 255, 255, 0.12); }
+  .content { max-width: 880px; margin: 0 auto; padding: 20px 16px 40px; }
+
+  .hero {
+    display: flex; gap: 18px; padding: 24px; border-radius: calc(var(--radius) + 4px); margin-bottom: 20px;
+    background: var(--surface); box-shadow: var(--ha-card-box-shadow, none); border: 1px solid var(--line);
+    position: relative; overflow: hidden;
   }
-  .content { max-width: 880px; margin: 0 auto; padding: 16px; box-sizing: border-box; }
-  .banner {
-    display: flex; gap: 12px; align-items: flex-start;
-    padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; line-height: 1.4;
+  .hero::before {
+    content: ""; position: absolute; inset: 0; opacity: 0.12; pointer-events: none;
+    background: radial-gradient(120% 140% at 0% 0%, var(--hero) 0%, transparent 60%);
   }
-  .banner.shadow {
-    background: rgba(var(--rgb-warning-color, 255, 152, 0), 0.15);
-    border: 1px solid var(--warning-color, #ff9800);
+  .hero.calm { --hero: #12a594; }
+  .hero.attention { --hero: #f5a524; }
+  .hero.alert { --hero: #e5484d; border-color: color-mix(in srgb, #e5484d 50%, transparent); }
+  .hero-icon {
+    width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; flex: none;
+    background: color-mix(in srgb, var(--hero) 18%, transparent); color: var(--hero);
   }
-  .banner.live {
-    background: rgba(var(--rgb-success-color, 76, 175, 80), 0.15);
-    border: 1px solid var(--success-color, #4caf50);
+  .hero-icon ha-icon { --mdc-icon-size: 30px; }
+  .hero-text { position: relative; flex: 1; min-width: 0; }
+  .hero h1 { font-size: 24px; line-height: 1.25; font-weight: 600; margin: 2px 0 6px; letter-spacing: -0.01em; }
+  .hero p { margin: 0 0 12px; color: var(--muted); line-height: 1.45; }
+  .hero .hint { font-size: 13px; margin-top: 10px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 13px;
+    border: 0; line-height: 1.2;
   }
-  .banner.error {
-    background: rgba(var(--rgb-error-color, 219, 68, 55), 0.15);
-    border: 1px solid var(--error-color, #db4437);
+  .pill ha-icon { --mdc-icon-size: 16px; }
+  .pill.amber { background: color-mix(in srgb, #f5a524 18%, transparent); color: color-mix(in srgb, #f5a524 70%, var(--primary-text-color)); }
+  .pill.green { background: color-mix(in srgb, #46a758 18%, transparent); color: color-mix(in srgb, #46a758 70%, var(--primary-text-color)); }
+  button.pill { cursor: pointer; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; }
+  .stat { background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); font-size: 14px; }
+  .stat b { color: var(--primary-text-color); font-size: 16px; margin-right: 2px; }
+  .stat.highlight b { color: var(--accent); }
+  .stat:hover { color: var(--primary-text-color); }
+
+  .tabs {
+    display: flex; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 14px;
+    background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); overflow-x: auto;
   }
-  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
-  .tile {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-    padding: 12px; cursor: pointer; text-align: left; font: inherit;
-    color: inherit;
-    background: var(--ha-card-background, var(--card-background-color, #fff));
-    border: 1px solid var(--divider-color, #e0e0e0);
-    border-radius: var(--ha-card-border-radius, 12px);
-  }
-  .tile-value { font-size: 24px; font-weight: 500; }
-  .tile-label { font-size: 12px; color: var(--secondary-text-color); }
-  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--divider-color, #e0e0e0); margin-bottom: 12px; overflow-x: auto; }
   .tab {
-    background: none; border: none; color: var(--secondary-text-color);
-    padding: 10px 12px; cursor: pointer; font: inherit; white-space: nowrap;
-    border-bottom: 2px solid transparent;
+    flex: 1; white-space: nowrap; border: 0; background: none; cursor: pointer; padding: 9px 12px; border-radius: 10px;
+    color: var(--muted); font-weight: 500; display: inline-flex; justify-content: center; align-items: center; gap: 6px;
   }
-  .tab.active { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+  .tab.active { background: var(--surface); color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
   .count {
-    display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px;
-    background: var(--secondary-background-color, #eee); font-size: 12px; text-align: center;
+    min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 12px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
   }
+
   .card {
-    background: var(--ha-card-background, var(--card-background-color, #fff));
-    border: 1px solid var(--divider-color, #e0e0e0);
-    border-radius: var(--ha-card-border-radius, 12px);
-    box-shadow: var(--ha-card-box-shadow, none);
-    padding: 12px 16px; margin-bottom: 10px;
+    background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line);
+    box-shadow: var(--ha-card-box-shadow, none); padding: 16px; margin-bottom: 12px;
   }
-  .card.critical { border-color: var(--error-color, #db4437); }
-  .card.off { opacity: 0.6; }
-  .card-head { display: flex; gap: 12px; align-items: flex-start; }
-  .card-text { flex: 1; min-width: 0; }
-  .reason { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
-  .meta { font-size: 13px; color: var(--secondary-text-color); margin-top: 2px; }
-  .cat { color: var(--primary-color); margin-top: 2px; }
-  .cat.security { color: var(--error-color, #db4437); }
-  .cat.device_health { color: var(--warning-color, #ff9800); }
-  .score {
-    font-size: 13px; font-weight: 500; color: var(--secondary-text-color);
-    border: 1px solid var(--divider-color, #e0e0e0); border-radius: 8px; padding: 2px 6px;
+  .card-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+  .meta { color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+  .finding { position: relative; padding: 16px 16px 10px 20px; overflow: visible; }
+  .finding::before {
+    content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0;
+    background: var(--cat);
   }
+  .finding.critical { border-color: color-mix(in srgb, #e5484d 55%, transparent); }
+  .finding.closed { opacity: 0.8; }
+  .finding-head { display: flex; gap: 12px; align-items: flex-start; }
+  .cat-icon {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none;
+    background: color-mix(in srgb, var(--cat) 16%, transparent); color: var(--cat);
+  }
+  .finding-text { flex: 1; min-width: 0; }
+  .reason { font-size: 16px; font-weight: 500; line-height: 1.35; margin-bottom: 4px; overflow-wrap: anywhere; }
+  .eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .category { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  .tier {
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; font-weight: 500;
+    padding: 4px 9px; border-radius: 999px; color: var(--tier);
+    background: color-mix(in srgb, var(--tier) 14%, transparent);
+  }
+  .tier ha-icon { --mdc-icon-size: 15px; }
   .tag {
-    font-size: 11px; padding: 1px 6px; border-radius: 8px;
-    background: var(--secondary-background-color, #eee); color: var(--secondary-text-color);
+    display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 4px; vertical-align: 1px;
+    background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); color: var(--muted);
   }
-  .tag.on { background: rgba(var(--rgb-success-color, 76, 175, 80), 0.2); color: var(--primary-text-color); }
-  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-left: 36px; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 4px 10px; border-radius: 16px; cursor: pointer; font: inherit; font-size: 13px;
-    color: var(--primary-text-color);
-    background: transparent;
-    border: 1px solid var(--divider-color, #e0e0e0);
-    --mdc-icon-size: 16px;
+  .tag.on { background: color-mix(in srgb, #46a758 16%, transparent); color: color-mix(in srgb, #46a758 75%, var(--primary-text-color)); }
+  .tag.amber { background: color-mix(in srgb, #f5a524 18%, transparent); color: color-mix(in srgb, #f5a524 70%, var(--primary-text-color)); margin: 0 6px 0 0; }
+
+  .importance {
+    display: flex; align-items: center; gap: 10px; margin: 12px 0 2px 52px; padding: 4px 0; background: none; border: 0;
+    cursor: pointer; color: var(--muted); font-size: 13px;
   }
-  .chip:disabled { opacity: 0.5; cursor: default; }
-  .chip.selected.helpful { background: rgba(var(--rgb-success-color, 76, 175, 80), 0.2); border-color: var(--success-color, #4caf50); }
-  .chip.selected.annoying { background: rgba(var(--rgb-error-color, 219, 68, 55), 0.2); border-color: var(--error-color, #db4437); }
-  .stats { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--secondary-text-color); margin-top: 8px; --mdc-icon-size: 16px; }
-  .bar { height: 6px; border-radius: 3px; background: rgba(var(--rgb-error-color, 219, 68, 55), 0.35); margin-top: 8px; overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--success-color, #4caf50); }
-  .filter { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; margin-bottom: 10px; cursor: pointer; }
-  .empty { padding: 32px 16px; text-align: center; color: var(--secondary-text-color); }
-  .loading { padding: 32px; text-align: center; color: var(--secondary-text-color); }
-  .link { background: none; border: none; color: var(--primary-color); cursor: pointer; font: inherit; padding: 8px 0; }
-  .footer { font-size: 12px; color: var(--secondary-text-color); text-align: center; margin: 16px 0 32px; }
+  .importance b { color: var(--primary-text-color); }
+  .importance ha-icon { --mdc-icon-size: 16px; opacity: 0.7; }
+  .meter { width: 72px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); overflow: hidden; }
+  .meter span { display: block; height: 100%; border-radius: 3px; background: var(--tier); }
+
+  .explain {
+    margin: 8px 0 4px 52px; padding: 12px 14px; border-radius: 12px;
+    background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); font-size: 13px;
+  }
+  .explain-title { font-weight: 600; margin-bottom: 8px; }
+  .part { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr auto; gap: 10px; align-items: center; padding: 3px 0; }
+  .part-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); overflow: hidden; }
+  .part-bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .part-value { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .factor { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+  .factor.sum { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+  .factor.result { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; font-size: 14px; }
+  .explain-note { color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
+
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-left: 52px; flex-wrap: wrap; }
+  .primary-actions, .secondary-actions { display: flex; gap: 6px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--surface); font-weight: 500; font-size: 14px;
+  }
+  .btn ha-icon { --mdc-icon-size: 18px; }
+  .btn:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, var(--surface)); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--text-primary-color, #fff); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.small { padding: 4px 10px; font-size: 13px; margin-left: 8px; }
+  .btn[disabled], .icon-btn[disabled] { opacity: 0.5; cursor: progress; }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 0; background: none; cursor: pointer; color: var(--muted);
+    display: grid; place-items: center;
+  }
+  .icon-btn:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); color: var(--primary-text-color); }
+  .icon-btn.rated.helpful { color: #46a758; background: color-mix(in srgb, #46a758 14%, transparent); }
+  .icon-btn.rated.annoying { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
+  .more { position: relative; }
+  .menu {
+    position: absolute; right: 0; bottom: 42px; z-index: 3; min-width: 240px; padding: 6px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none;
+    border-radius: 8px; cursor: pointer; text-align: left;
+  }
+  .menu-item:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .menu-item.danger { color: #e5484d; font-weight: 500; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 8px; }
+  .filter {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface);
+    border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px;
+  }
+  .filter.on { border-color: var(--accent); color: var(--accent); }
+  .day { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin: 20px 4px 8px; }
+
+  .empty { text-align: center; padding: 48px 16px; color: var(--muted); }
+  .empty img { width: 64px; height: 64px; opacity: 0.35; filter: grayscale(0.3); border-radius: 16px; }
+  .empty p { margin: 14px 0 0; font-size: 15px; }
+  .loading { display: grid; place-items: center; padding: 80px 0; }
+  .loading img { width: 56px; height: 56px; border-radius: 14px; opacity: 0.5; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.2; } }
+
+  .coverage .card-title ha-icon, .delivery .card-title ha-icon { color: var(--accent); }
+  .coverage p.meta { margin: 0 0 14px; }
+  .cov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .cov-tile {
+    display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+    padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
+  }
+  .cov-tile ha-icon { grid-row: span 2; color: var(--accent); }
+  .cov-tile b { font-size: 18px; line-height: 1.1; }
+  .cov-tile span { font-size: 12px; color: var(--muted); line-height: 1.3; }
+  .outdoor { margin-top: 14px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line); }
+  .outdoor-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  .outdoor-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .outdoor-body b { margin-right: 4px; }
+  .cov-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .cov-row.warn { color: color-mix(in srgb, #f5a524 75%, var(--primary-text-color)); }
+  .ignored { display: inline-flex; gap: 4px; align-items: baseline; margin-right: 10px; color: var(--primary-text-color); }
+  .pick {
+    font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--primary-text-color); cursor: pointer;
+  }
+
+  .list { padding: 4px 16px; }
+  .detector { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .detector:last-child { border-bottom: 0; }
+  .detector.off { opacity: 0.55; }
+  .det-icon {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none;
+    background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+  }
+  .det-text { flex: 1; min-width: 0; }
+  .det-name { font-weight: 500; display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .state { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); color: var(--muted); font-weight: 500; }
+  .state.on { background: color-mix(in srgb, #46a758 16%, transparent); color: color-mix(in srgb, #46a758 75%, var(--primary-text-color)); }
+  .ratio { height: 4px; border-radius: 2px; margin-top: 8px; background: color-mix(in srgb, #e5484d 40%, transparent); overflow: hidden; }
+  .ratio span { display: block; height: 100%; background: #46a758; }
+
+  .person { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; flex: none;
+    background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+  }
+  .person-text { flex: 1; min-width: 0; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 12px 0; }
+  .fact { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .fact b { color: var(--primary-text-color); margin-left: auto; font-weight: 500; }
+
+  .link {
+    display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; cursor: pointer;
+    color: var(--accent); padding: 8px 4px; margin-bottom: 12px; font-size: 14px;
+  }
+  .link.inline { padding: 0; margin: 0; font-size: 13px; }
+  .banner { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; }
+  .banner.error { background: color-mix(in srgb, #e5484d 14%, transparent); }
+  .banner.ok { background: color-mix(in srgb, #46a758 14%, transparent); }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+
   @media (max-width: 600px) {
-    .tiles { grid-template-columns: repeat(2, 1fr); }
-    .tab { padding: 10px 8px; font-size: 14px; }
-    .tab .count { display: none; }
-    .content { padding: 12px; }
-    .actions { padding-left: 0; }
+    .content { padding: 12px 10px 32px; }
     .subtitle { display: none; }
+    .hero { padding: 16px; gap: 12px; }
+    .hero-icon { width: 40px; height: 40px; border-radius: 12px; }
+    .hero-icon ha-icon { --mdc-icon-size: 22px; }
+    .hero h1 { font-size: 19px; margin-top: 6px; }
+    .hero p { font-size: 14px; }
+    .tab { padding: 8px 6px; font-size: 14px; }
+    .finding { padding: 14px 12px 8px 16px; }
+    .cat-icon { width: 34px; height: 34px; border-radius: 10px; }
+    .cat-icon ha-icon { --mdc-icon-size: 18px; }
+    .importance, .explain { margin-left: 0; }
+    .actions { padding-left: 0; }
+    .part { grid-template-columns: 1fr auto; }
+    .part-bar { grid-column: 1 / -1; grid-row: 2; }
   }
 `;
 

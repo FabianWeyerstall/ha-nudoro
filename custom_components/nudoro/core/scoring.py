@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 from .models import Category, DeliveryTier, Finding, Severity
 
@@ -20,6 +20,7 @@ __all__ = [
     "ScoringContext",
     "ScoringWeights",
     "TierThresholds",
+    "explain_score",
     "feedback_factor",
     "score_finding",
     "tier_for",
@@ -117,6 +118,46 @@ def score_finding(
     if finding.severity is Severity.CRITICAL:
         score = max(score, weights.critical_floor)
     return min(max(score, 0.0), 1.0)
+
+
+def explain_score(
+    finding: Finding, weights: ScoringWeights = DEFAULT_WEIGHTS
+) -> dict[str, Any]:
+    """Return how a finding's score came about, for people to read.
+
+    The four parts are points out of 100 that add up to the base score; the
+    factors then scale it, and a critical finding never drops below its floor.
+    """
+    parts = {
+        "urgency": round(100 * weights.urgency * finding.urgency, 1),
+        "importance": round(100 * weights.importance * finding.importance, 1),
+        "category": round(
+            100
+            * weights.category
+            * weights.category_weights.get(finding.category, 0.5),
+            1,
+        ),
+        "actionable": round(
+            100 * weights.actionable * (1.0 if finding.actionable else 0.0), 1
+        ),
+    }
+    return {
+        "parts": parts,
+        "max": {
+            "urgency": round(100 * weights.urgency, 1),
+            "importance": round(100 * weights.importance, 1),
+            "category": round(100 * weights.category, 1),
+            "actionable": round(100 * weights.actionable, 1),
+        },
+        "base": round(sum(parts.values()), 1),
+        "repeats": finding.repeats,
+        "novelty": round(1.0 / (1.0 + finding.repeats), 2),
+        "feedback": round(finding.feedback_factor, 2),
+        "critical_floor": round(100 * weights.critical_floor)
+        if finding.severity is Severity.CRITICAL
+        else None,
+        "score": None if finding.score is None else round(100 * finding.score),
+    }
 
 
 def feedback_factor(situation: tuple[int, int], detector: tuple[int, int]) -> float:
