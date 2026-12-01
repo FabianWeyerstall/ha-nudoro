@@ -212,6 +212,8 @@ class TestEngine:
             "appliance_done",
             "expected_run_missing",
             "stale",
+            "heating_window",
+            "heating_ineffective",
         }
 
 

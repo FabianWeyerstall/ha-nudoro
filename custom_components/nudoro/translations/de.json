@@ -103,7 +103,9 @@
         "baseline": "Abweichung vom Normalwert (Verbrauch und markierte Sensoren)",
         "appliance_done": "Gerät fertig (Waschmaschine, Trockner, Spülmaschine)",
         "expected_run_missing": "Täglicher Lauf blieb aus (Label nudoro_daily_run)",
-        "stale": "Sensor hängt (Batterie-Temperatur- oder Feuchtesensor sendet 12 h nichts)"
+        "stale": "Sensor hängt (Batterie-Temperatur- oder Feuchtesensor sendet 12 h nichts)",
+        "heating_window": "Heizen bei offenem Fenster (gleicher Bereich)",
+        "heating_ineffective": "Heizung läuft, Raum wird nicht warm"
       }
     },
     "categories": {

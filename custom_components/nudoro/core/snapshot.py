@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
     from .baseline import BaselineReading
@@ -42,6 +42,8 @@ class EntitySnapshot:
     last_reported: datetime | None = None
     # "diagnostic" or "config" for entities that describe the device itself.
     entity_category: str | None = None
+    # A few attributes detectors need, such as a thermostat's temperatures.
+    extra: Mapping[str, Any] = field(default_factory=dict, hash=False)
 
     @property
     def domain(self) -> str:

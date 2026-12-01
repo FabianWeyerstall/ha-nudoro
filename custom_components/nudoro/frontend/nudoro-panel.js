@@ -183,6 +183,8 @@ const DETECTORS = {
     appliance_done: ["Appliance done", "Washing machine, dryer or dishwasher finished (power sensor)"],
     expected_run_missing: ["Daily run missing", "Entities labelled nudoro_daily_run that stayed off for 26 h"],
     stale: ["Sensor stuck", "Battery temperature or humidity sensors that send nothing for 12 h"],
+    heating_window: ["Heating, window open", "A thermostat heats while a window in its area has been open 10 min"],
+    heating_ineffective: ["Heating without effect", "A thermostat heats for 2 h and the room does not get warmer"],
   },
   de: {
     window_rain: ["Fenster und Regen", "Fenster offen, Regen im Anmarsch"],
@@ -197,6 +199,8 @@ const DETECTORS = {
     appliance_done: ["Gerät fertig", "Waschmaschine, Trockner oder Spülmaschine ist durch (Leistungssensor)"],
     expected_run_missing: ["Täglicher Lauf blieb aus", "Mit nudoro_daily_run markiert und seit 26 h aus"],
     stale: ["Sensor hängt", "Batterie-Temperatur- oder Feuchtesensoren, die 12 h nichts senden"],
+    heating_window: ["Heizen bei offenem Fenster", "Thermostat heizt, ein Fenster im selben Bereich ist seit 10 min offen"],
+    heating_ineffective: ["Heizung ohne Wirkung", "Thermostat heizt seit 2 h, der Raum wird nicht wärmer"],
   },
 };
 
@@ -228,6 +232,9 @@ const REASONS = {
     baseline_night_high: (d) =>
       `${d.entity}: base load last night higher than usual (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     stale: (d) => `${d.entity} has sent no new value for ${d.hours} h`,
+    heating_window: (d) => `${d.area}: heating while ${d.window} has been open for ${d.minutes} min`,
+    heating_ineffective: (d) =>
+      `${d.entity}: heating for ${d.hours} h, but the room stays at ${num(d.current, "en")} °C`,
     appliance_done: (d) => `${d.entity} is done`,
     expected_run_missing: (d) => `${d.entity} has not run for ${d.hours} h, it should daily`,
   },
@@ -251,6 +258,9 @@ const REASONS = {
     baseline_night_high: (d) =>
       `${d.entity}: Grundlast letzte Nacht höher als sonst (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     stale: (d) => `${d.entity} sendet seit ${d.hours} h keinen neuen Wert`,
+    heating_window: (d) => `${d.area}: Heizung läuft, ${d.window} ist seit ${d.minutes} min offen`,
+    heating_ineffective: (d) =>
+      `${d.entity}: Heizung läuft seit ${d.hours} h, der Raum bleibt bei ${num(d.current, "de")} °C`,
     appliance_done: (d) => `${d.entity} ist fertig`,
     expected_run_missing: (d) => `${d.entity} lief seit ${d.hours} h nicht, sollte täglich`,
   },
