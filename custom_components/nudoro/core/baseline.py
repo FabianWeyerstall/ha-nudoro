@@ -78,8 +78,8 @@ _OUTSIDE_PARTS: Final = (
 )
 # Words for readings that are not room climate.
 _NOT_ROOM_PARTS: Final = (
-    "boden",
     "soil",
+    "erdreich",
     "taupunkt",
     "dew",
     "gefühlt",
@@ -170,10 +170,41 @@ _GENERATION_PARTS: Final = (
 )
 # Integrations that repeat another sensor (daily, monthly totals).
 _DUPLICATING_PLATFORMS: Final = frozenset({"utility_meter", "statistics"})
-# Room sensors are recognised by their siblings: a room thermometer almost
-# always reports humidity or runs on a battery. Appliances (ovens, printers,
-# boilers) do neither.
+# Room sensors are recognised by their device: a room thermometer reports
+# humidity, runs on a battery or belongs to a thermostat. A mains-powered
+# thermometer in a room counts too, unless its device switches or meters
+# power, like ovens, printers and boilers do.
 _ROOM_SIBLING_CLASSES: Final = frozenset({"humidity", "battery"})
+_APPLIANCE_SIBLING_CLASSES: Final = frozenset({"power", "energy"})
+_APPLIANCE_SIBLING_DOMAINS: Final = frozenset({"switch", "fan"})
+_NOT_ROOM_PARTS_TEMPERATURE: Final = (
+    "drucker",
+    "printer",
+    "bambu",
+    "prusa",
+    "nozzle",
+    "düse",
+    "duese",
+    "druckbett",
+    "bed_temp",
+    "backofen",
+    "oven",
+    "garraum",
+    "herd",
+    "kochfeld",
+    "boiler",
+    "warmwasser",
+    "hot_water",
+    "vorlauf",
+    "rücklauf",
+    "ruecklauf",
+    "flow_temp",
+    "return_temp",
+    "kessel",
+    "abgas",
+    "kamin",
+    "sauna",
+)
 _SETPOINT_PARTS: Final = ("ziel", "target", "soll", "setpoint", "set_point", "sollwert")
 _GENERATION_WORDS: Final = re.compile(r"(?<![a-z0-9])(pv|soc|grid|ev)(?![a-z])")
 _STORAGE_DEVICE_CLASSES: Final = frozenset({"energy_storage", "battery_charging"})
@@ -573,13 +604,26 @@ def is_room_sensor(entity: EntitySnapshot, snapshot: HouseSnapshot) -> bool:
         return False
     if entity.device_class != "temperature":
         return True
+    if any(part in text for part in _NOT_ROOM_PARTS_TEMPERATURE):
+        return False
     if entity.device_id is None:
         return False
-    return any(
-        other.device_class in _ROOM_SIBLING_CLASSES
+    siblings = [
+        other
         for other in snapshot.device_entities(entity.device_id)
         if other.entity_id != entity.entity_id
+    ]
+    if any(
+        other.device_class in _ROOM_SIBLING_CLASSES or other.domain == "climate"
+        for other in siblings
+    ):
+        return True
+    appliance = any(
+        other.device_class in _APPLIANCE_SIBLING_CLASSES
+        or other.domain in _APPLIANCE_SIBLING_DOMAINS
+        for other in siblings
     )
+    return entity.area is not None and not appliance
 
 
 _OUTDOOR_THERMOMETER_PARTS: Final = (
@@ -652,7 +696,10 @@ def is_outdoor(entity: EntitySnapshot) -> bool:
     if entity.platform in _WEATHER_PLATFORMS:
         return True
     text = _text(entity)
-    return any(part in text for part in (*_OUTSIDE_PARTS, *_NOT_ROOM_PARTS))
+    if any(part in text for part in (*_OUTSIDE_PARTS, *_NOT_ROOM_PARTS)):
+        return True
+    # "Boden" is soil in a weather station, but a floor (Fußboden) inside.
+    return "boden" in text and "fußboden" not in text and "fussboden" not in text
 
 
 def _is_generation_or_storage(entity: EntitySnapshot, snapshot: HouseSnapshot) -> bool:

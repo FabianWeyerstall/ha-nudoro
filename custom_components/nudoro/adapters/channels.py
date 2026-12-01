@@ -19,6 +19,7 @@ import voluptuous as vol
 from ..core.delivery import Recipient
 from ..core.models import Finding, Severity
 from ..core.texts import finding_text, ui_text
+from .targets import is_entity_target
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,6 +102,9 @@ class PushChannel:
 
     async def async_clear(self, recipient: Recipient, finding: Finding) -> None:
         """Remove a finding's notification from the recipient's phone."""
+        if is_entity_target(recipient.notify_service):
+            # Notify entities cannot take a notification back.
+            return
         await self._async_send(
             recipient,
             {"message": "clear_notification", "data": {"tag": tag_for(finding)}},
@@ -132,6 +136,8 @@ class PushChannel:
         )
 
     async def _async_send(self, recipient: Recipient, payload: dict[str, Any]) -> bool:
+        if is_entity_target(recipient.notify_service):
+            return await self._async_send_entity(recipient, payload)
         service = recipient.notify_service.removeprefix("notify.")
         if not self.hass.services.has_service("notify", service):
             _LOGGER.warning(
@@ -147,6 +153,30 @@ class PushChannel:
         except (HomeAssistantError, vol.Invalid) as err:
             _LOGGER.warning(
                 "Could not notify %s via notify.%s: %s", recipient.name, service, err
+            )
+            return False
+        return True
+
+    async def _async_send_entity(
+        self, recipient: Recipient, payload: dict[str, Any]
+    ) -> bool:
+        """Send title and message to a notify entity (no buttons there)."""
+        entity_id = recipient.notify_service
+        if self.hass.states.get(entity_id) is None:
+            _LOGGER.warning(
+                "Notify entity %s for %s does not exist", entity_id, recipient.name
+            )
+            return False
+        data: dict[str, Any] = {"entity_id": entity_id, "message": payload["message"]}
+        if title := payload.get("title"):
+            data["title"] = title
+        try:
+            await self.hass.services.async_call(
+                "notify", "send_message", data, blocking=True
+            )
+        except (HomeAssistantError, vol.Invalid) as err:
+            _LOGGER.warning(
+                "Could not notify %s via %s: %s", recipient.name, entity_id, err
             )
             return False
         return True
