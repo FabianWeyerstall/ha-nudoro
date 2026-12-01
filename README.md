@@ -2,144 +2,165 @@
   <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-nudoro/main/custom_components/nudoro/brand/logo@2x.png" alt="Nudoro" width="360">
 </p>
 
-# Nudoro
+<h1 align="center">Nudoro – the missing layer for Home Assistant</h1>
 
-**Only what's notable.** Nudoro is a proactive attention layer for
-[Home Assistant](https://www.home-assistant.io/). It notices what matters in
-your home right now, tells the right person at the right moment, explains
-why, and learns from your feedback.
+<p align="center"><b>Only what's notable.</b><br>English · <a href="#deutsch">Deutsch</a></p>
 
-> **Status: early development.** Nudoro starts in shadow mode and only records
-> what it would tell you. Once you add recipients and switch shadow mode off,
-> it sends pushes with buttons and a daily brief.
+---
+
+## Why Nudoro is the missing layer
+
+Home Assistant knows everything about your home: every window, every meter,
+every thermostat, every battery. What it does not know is **which of these
+things you should care about right now**.
+
+| Layer | What Home Assistant gives you | What is missing |
+| --- | --- | --- |
+| Sensors | The state of everything | Nothing. The data is there. |
+| Automations | "If this, then that" | You have to foresee every situation and write a rule for it |
+| Notifications | A channel to your phone | Nobody decides what is worth an interruption |
+| Dashboards | Everything at a glance | You have to look, and know what you are looking for |
+| **Nudoro** | **Decides what is notable, tells the right person at the right moment, says why, learns from your answers** | |
+
+Most homes end up with one of two problems: too few rules, so the freezer
+that stopped cooling, the window open in the rain or the heating running
+against an open window go unnoticed; or too many notifications, so people
+mute them all. Nudoro sits between the data and your attention:
+
+- It **watches the whole home on its own**. No YAML, no rules, no labels: it
+  reads device classes, names, areas and the long-term statistics Home
+  Assistant already keeps, and works out what is normal for your home.
+- It **filters**. Every finding gets a score from urgency, importance, novelty
+  and your past ratings. Only the top goes out as a push; the rest waits for
+  the daily brief or the panel.
+- It **routes**. Each person gets only the categories unlocked for them, at a
+  moment that fits: quiet hours, a daily budget, "when they get home".
+- It **explains and learns**. Every hint says why. "Helpful" and "annoying"
+  change how loud the same situation is next time.
+- It **never acts on its own** where it matters: locks, alarms, sirens,
+  valves, garage doors and gates are never switched automatically.
+
+> **Status:** early, but complete enough to use. Nudoro starts in **shadow
+> mode**: it only records what it would have said, so you can rate it before
+> anyone gets a push.
+
+## What Nudoro notices out of the box
+
+| Area | Finding | How it knows |
+| --- | --- | --- |
+| Security | **Safety alarm**: water, smoke, gas, carbon monoxide or heat detector on. Always critical | Device class |
+| Security | **Motion while away**: indoor motion while every person is away | Persons; outdoor and camera sensors stay out |
+| Security | **Nobody home** and a window, door or garage door is open | Persons and contacts |
+| Weather and building | **Window and rain**: a window is open and rain is due within the hour | Hourly forecast of your weather entity |
+| Weather and building | **Open too long**: window 2 h, door or garage door 15 min | Contacts and covers |
+| Heating and energy | **Heating, window open**: a thermostat heats while a window in the same area has been open 10 min | Thermostats and areas |
+| Heating and energy | **Heating without effect**: heating for 2 h, the room is still a degree below target and not warmer | Thermostat temperatures |
+| Heating and energy | **Far from normal**: consumption or indoor climate three hours in a row, or a whole day, far off its usual values | Long-term statistics (see below) |
+| Heating and energy | **Base load up**: the lowest night hour of electricity clearly above usual nights | Long-term statistics |
+| Heating and energy | **Week off**: a meter's last seven days far off the same time in earlier years, or off what the weather explains | Daily statistics over up to four years, outdoor temperature |
+| Household | **Appliance done**: washing machine, dryer or dishwasher has finished | Power sensor (by name or chosen in the options) |
+| Household | **Cooling non-stop**: a fridge's or freezer's compressor runs three times as long as usual | Power sensor; Nudoro learns the usual run |
+| Household | **Daily run missing**: something that must run every day (pool pump) stayed off for 26 h | Chosen in the options |
+| Device health | **Battery low**: a replaceable battery below 15 %, one finding per device | Rechargeables (phones, home batteries) stay out |
+| Device health | **Not reporting**: a contact, safety, climate sensor, cover or lock unavailable for 6 h | Availability |
+| Device health | **Sensor stuck**: a battery thermometer stays available but sends nothing for 12 h | Last report time |
+
+The panel's **"Watched automatically"** overview shows what Nudoro found in
+your home: how many windows, detectors, thermostats, meters and so on, which
+outdoor thermometer it suggests and which meters follow the weather.
+
+### Normal values, seasons and weather
+
+Home Assistant keeps hourly long-term statistics for every sensor with a state
+class, for years. Nudoro builds a profile per sensor from the last eight weeks
+(weekdays and weekends, each hour of the day) using the median and the median
+absolute deviation, so odd hours in the past barely move it. With that history
+there is no learning phase; new sensors are judged after a week.
+
+- Watched by default: power, energy, gas and water, except generation,
+  feed-in and storage (PV, inverters, batteries, grid, wallboxes); indoor
+  temperature, humidity and CO₂, except outdoor, weather and device-internal
+  sensors.
+- For meters, the last week is compared with the same time of year in up to
+  four earlier years.
+- Nudoro **suggests your outdoor thermometer** and checks for each meter
+  whether its daily use follows the cold. For those meters the weekly check
+  asks whether the use fits the weather of that week: a cold week is no fault,
+  a mild week with a high heating bill is.
+- Small absolute changes never count (for example less than 30 W or 2 °C).
+
+## How findings reach people
+
+| Tier | When | How |
+| --- | --- | --- |
+| Immediately | High score, or critical | Push with **Got it**, **Later**, **Annoying**, **Helpful** |
+| Next moment | Worth knowing soon | Push as soon as the person is at home |
+| Daily brief | Can wait | One message a day at the time you set |
+| On request | Low score | Panel, sensor, actions and AI agents |
+
+- **Quiet hours** hold back everything but critical findings; what is still
+  open afterwards goes out then.
+- A **daily budget** per person caps pushes; the rest moves to the brief.
+- **Critical** findings always come through and reach every admin.
+- When the situation is over (the window is closed), the push disappears from
+  the phone. *Got it* hides a finding until its situation ends; *Later*
+  reminds you in an hour.
+
+## Setup – no YAML, no developer tools
+
+1. In HACS, add `https://github.com/FabianWeyerstall/ha-nudoro` as a custom
+   repository of type *Integration*, install **Nudoro** and restart.
+2. **Settings → Devices & services → Add integration → Nudoro.** Pick the
+   weather entity Nudoro suggests (optional). Nudoro starts in shadow mode.
+3. Open **Nudoro** in the sidebar. Under *Detectors*, look at *Watched
+   automatically*: **confirm the suggested outdoor thermometer** or pick
+   another one. Rate what shadow mode records for a few days.
+4. On the integration page choose **Add recipient** for each phone: the
+   Companion App's notification service, optionally the person, and *Admin*
+   or the categories this person should get.
+5. Switch off **Shadow mode** (switch on the Nudoro device, or in the options).
+
+Everything else is in the integration's **options**, in two sections:
+
+- **Delivery**: daily brief time, quiet hours, interruptions per day.
+- **Devices**: outdoor thermometer, what must run daily, appliances, fridges
+  and freezers Nudoro did not recognise by name, extra sensors for normal
+  values, and devices to ignore. A device can also be ignored straight from a
+  finding in the panel.
+
+Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
+`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`) still
+work for those who prefer them, but nobody needs them.
+
+## What you get in Home Assistant
+
+- **Nudoro panel** in the sidebar (admins): open findings with *Helpful*,
+  *Annoying*, *Got it*, *Later* and *Ignore device*; the log of the last seven
+  days; hidden findings; each detector's statistics; the automatic overview;
+  recipients and delivery.
+- **Sensors** "Open findings" and "Shadow log", **switch** "Shadow mode",
+  **button** "Send daily brief now", **event** "New finding" (event type =
+  category) and the bus event `nudoro_finding`.
+- **Actions** `nudoro.get_findings`, `nudoro.feedback`, `nudoro.acknowledge`,
+  `nudoro.snooze`, `nudoro.send_digest`.
+- **Assist and AI agents**: an LLM API called *Nudoro*. Select it in your
+  conversation agent, or in the Model Context Protocol Server integration, and
+  ask "Anything notable?". Its tools only read findings and record answers;
+  they cannot switch anything.
+- **Diagnostics** with all stored findings.
 
 ## Principles
 
 - **Works without AI.** Rules, your home's own normal values and templates do
-  the job. An AI configured in Home Assistant makes it friendlier, and external
-  agents can connect over MCP, but neither is required.
-- **Rather silent than annoying.** Shadow mode first, a daily interruption
-  budget, bundling, quiet hours.
+  the job. An AI makes answers friendlier; MCP lets external agents ask. Both
+  are optional.
+- **Rather silent than annoying.** Shadow mode first, budget, bundling, quiet
+  hours, ratings that dampen.
 - **Every hint says why.**
 - **Safety is built in.** Locks, alarm panels, sirens, valves, garage doors,
   gates and anything labelled `nudoro_danger` are never switched
-  automatically and can only be confirmed in the app, not by voice.
+  automatically and can only be confirmed in the app, never by voice.
 - **Local first.** Your data stays in Home Assistant.
-
-## Installation (HACS)
-
-1. In HACS, add `https://github.com/FabianWeyerstall/ha-nudoro` as a custom
-   repository of type *Integration*.
-2. Install **Nudoro** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → Nudoro**.
-
-Nudoro starts in shadow mode. Pick a weather entity with an hourly forecast
-during setup if you want warnings about open windows before rain.
-
-### Going live
-
-1. On the Nudoro integration page, choose **Add recipient**: a name, the
-   phone's notification service (`mobile_app_…` from the Companion App; only
-   there do the buttons work), optionally the person, and either *Admin*
-   (gets every category) or the categories this person should get.
-2. Switch off **Shadow mode** (switch on the Nudoro device, or in the options).
-3. In the options, set the time of the daily brief, the quiet hours and how
-   many interruptions per person and day are fine.
-
-How findings reach people:
-
-- **Immediately** (high score): a push with the buttons *Got it*, *Later*,
-  *Annoying* and *Helpful* (Android shows the first three). *Got it* hides the
-  finding until the situation is over; *Later* reminds you again in an hour.
-- **Next moment**: a push as soon as the linked person is at home.
-- **Daily brief**: everything that could wait, in one message at the set time.
-- **On request**: only in the panel, the sensor and the actions.
-- **Quiet hours** hold back everything but critical findings; what is still
-  open afterwards goes out then. Above the daily budget, findings move to the
-  brief. Critical findings always come through.
-- When the situation ends (the window is closed), the push disappears from
-  the phone.
-
-## What Nudoro watches
-
-| Detector | Finds | Category |
-| --- | --- | --- |
-| Window and rain | An open window while rain is expected within the hour | Weather and building |
-| Open too long | A window (2 h), door (15 min) or garage door/gate (15 min) left open | Security / weather and building |
-| Nobody home | Everybody away while a window, door or garage door is open | Security |
-| Battery low | A replaceable battery below 15 %, or a low-battery flag, one finding per device | Device health |
-| Not reporting | A contact, leak, smoke, gas, temperature or humidity sensor, cover or lock unavailable for 6 h | Device health |
-| Far from normal | Consumption or indoor climate three hours in a row, or a whole day, far off its usual values for that weekday type and hour; for electricity also a base load (lowest night hour) clearly above usual; for meters the last week against earlier years or against the weather | Energy / comfort |
-| Appliance done | A washing machine, dryer or dishwasher has finished (power sensor with such a name, or the label `nudoro_appliance`) | Household |
-| Daily run missing | A switch or sensor labelled `nudoro_daily_run` (pool pump, circulation pump) stayed off for 26 h | Household |
-| Sensor stuck | A battery temperature or humidity sensor that stays available but sends no value for 12 h | Device health |
-| Safety alarm | A water, smoke, gas, carbon monoxide or heat sensor is on. Always critical | Security |
-| Motion while away | Indoor motion while every person is away (outdoor and camera sensors stay out) | Security |
-| Cooling non-stop | A fridge's or freezer's compressor (power sensor named so, or label `nudoro_cooling`) runs three times as long as usual, at least 90 min | Household |
-| Heating, window open | A thermostat heats while a window in the same area has been open for 10 min | Energy |
-| Heating without effect | A thermostat has heated for 2 h, the room is still a degree below target and not warmer | Household |
-
-**Ratings count.** Every "helpful" or "annoying" changes how loud the same
-situation is next time: two "annoying" for the same window halve its score, so
-it moves from a push to the daily brief or the panel. Ratings of the whole
-detector count a little too. Critical findings keep their minimum score.
-
-**Normal values** come from Home Assistant's long-term statistics, which the
-recorder keeps for every sensor with a state class. Nudoro builds a profile
-per sensor from the last eight weeks (weekdays and weekends, each hour of the
-day) using the median and the median absolute deviation, so odd hours in the
-past barely move it. If your home has that history, there is no learning
-phase; new sensors are judged after a week. Profiles are rebuilt every night,
-recent hours are read a few minutes after each hour. Power, energy, gas and
-water sensors are watched by default, except generation, feed-in and storage
-(PV, inverters, batteries, grid export, wallboxes), and so are indoor
-temperature, humidity and CO2 (outdoor, weather and device-internal sensors
-stay out). Put the label **`nudoro_baseline`** on any other sensor with
-statistics to watch it too.
-
-**Seasons and weather.** For meters Nudoro also reads daily values from up to
-four earlier years and compares the last seven days with the same time of
-year. It looks for your outdoor thermometer by itself (or the one labelled
-`nudoro_outdoor`) and checks which meters follow the cold. For those, the
-weekly check compares the use with what the weather of that week explains, so
-a cold week is not a fault, but a mild week with a high heating bill is. Small absolute changes never count (for example
-less than 30 W or 2 °C).
-
-Batteries that get charged rather than replaced are left out: phones and
-watches (Companion App), home batteries ("SOC" in the name or a power/energy
-sensor on the same device) and anything with a charging sensor.
-
-Windows, doors and garage doors are binary sensors with the device class
-`window`, `door` or `garage_door`, or covers with the device class `window`,
-`door`, `garage` or `gate`. Put the label **`nudoro_ignore`** on any entity or
-device Nudoro should never look at. Detectors can be switched off in the
-integration's options.
-
-## What you get
-
-- **The Nudoro panel** in the sidebar (admins only): open findings with
-  buttons to rate them (helpful / annoying), tick them off ("Got it": hidden
-  until the situation ends) or put them off for an hour; the log of the last
-  seven days to rate what shadow mode recorded; hidden findings; how each
-  detector is doing, how many sensors the baseline watches, and who gets what.
-- **Sensor "Open findings"**: how many situations are open right now, with the
-  list (reason, score, delivery tier) as attribute.
-- **Sensor "Shadow log"**: how many findings shadow mode recorded in the last
-  seven days, counted by tier and detector, with the latest entries. Use it to
-  see whether Nudoro would have been helpful or annoying before switching
-  shadow mode off.
-- **Event entity "New finding"** and the bus event `nudoro_finding` for every
-  new finding, for your own automations. The event type is the category.
-- **Switch "Shadow mode"** and **button "Send daily brief now"**.
-- **Actions** `nudoro.get_findings` (returns the open findings),
-  `nudoro.feedback`, `nudoro.acknowledge`, `nudoro.snooze` and
-  `nudoro.send_digest`.
-- **Assist and AI agents**: Nudoro registers an LLM API named *Nudoro*.
-  Select it in your conversation agent (or in the Model Context Protocol
-  Server integration for external agents) and ask "Anything notable?". The
-  tools only read findings and record answers (helpful, annoying, seen,
-  later); they can never switch a device.
-- **Diagnostics** with all stored findings, under the integration's menu.
 
 ## Development
 
@@ -150,87 +171,180 @@ ruff check . && ruff format --check .
 ```
 
 The decision logic lives in `custom_components/nudoro/core` and must not import
-Home Assistant. A test enforces this.
+Home Assistant; a test enforces this. `tools/backtest.py` replays the normal
+value checks over exported hourly statistics and prints how many findings each
+threshold would have raised per week.
 
-To tune the baseline before trusting it, replay it over your own history:
-export hourly statistics (WebSocket command `recorder/statistics_during_period`
-with `period: hour`, or through an MCP client) to JSON and run
-`python tools/backtest.py statistics.json --tz Europe/Berlin --unit W`. It
-prints how many findings each threshold would have raised per week, with
-examples. No Home Assistant installation is needed.
-
-To release, set the new version in `custom_components/nudoro/manifest.json`
-and merge it into `main`. Then either push a matching tag (`v0.3.0`, or
-`v0.3.0-beta.1` for a pre-release) or run the *Release* workflow by hand. It
-publishes the GitHub release that HACS offers as an update.
+To release, set the version in `custom_components/nudoro/manifest.json`, merge
+into `main`, then push a matching tag or run the *Release* workflow. HACS
+offers the GitHub release as an update.
 
 ---
 
+<a id="deutsch"></a>
+
 ## Deutsch
 
-**Nur, was zählt.** Nudoro ist eine Filterschicht für Home Assistant: Sie
-erkennt, was im Haus gerade wichtig ist, sagt es der richtigen Person zum
-richtigen Zeitpunkt, begründet es und lernt aus Rückmeldungen.
+### Warum Nudoro die fehlende Schicht ist
 
-> **Stand: frühe Entwicklung.** Nudoro startet im Schattenmodus und
-> protokolliert nur, was es dir sagen würde. Mit Empfängern und
-> ausgeschaltetem Schattenmodus schickt es Pushes mit Knöpfen und einen
-> Tagesbrief.
+Home Assistant weiß alles über dein Haus: jedes Fenster, jeden Zähler, jedes
+Thermostat, jede Batterie. Was es nicht weiß: **was davon dich gerade
+interessieren sollte.**
 
-Grundsätze: funktioniert ohne KI, lieber schweigen als nerven, jeder Hinweis
-mit Begründung, eingebaute Sicherheit (Schlösser, Alarm, Sirenen, Ventile,
-Garagentore, Tore und alles mit dem Label `nudoro_danger` werden nie automatisch
-geschaltet und nur in der App bestätigt, nie per Sprache), lokal zuerst.
+| Schicht | Was Home Assistant bietet | Was fehlt |
+| --- | --- | --- |
+| Sensoren | Den Zustand von allem | Nichts. Die Daten sind da. |
+| Automationen | „Wenn das, dann das“ | Du musst jede Situation vorhersehen und eine Regel dafür schreiben |
+| Benachrichtigungen | Einen Kanal aufs Handy | Niemand entscheidet, was eine Unterbrechung wert ist |
+| Dashboards | Alles auf einen Blick | Du musst hinschauen und wissen, wonach |
+| **Nudoro** | **Entscheidet, was bemerkenswert ist, sagt es der richtigen Person zur richtigen Zeit, begründet es und lernt aus deinen Antworten** | |
 
-Installation über HACS als benutzerdefiniertes Repository vom Typ
-*Integration*, danach unter **Einstellungen → Geräte & Dienste** hinzufügen.
+Die meisten Häuser haben eines von zwei Problemen: zu wenige Regeln, dann
+bleiben die Gefriertruhe, die nicht mehr kühlt, das offene Fenster im Regen
+oder die Heizung gegen das offene Fenster unbemerkt; oder zu viele
+Benachrichtigungen, dann schaltet man alle stumm. Nudoro sitzt zwischen den
+Daten und deiner Aufmerksamkeit:
 
-Das **Nudoro-Panel** in der Seitenleiste (nur Admins) zeigt offene Befunde mit
-Knöpfen zum Bewerten (hilfreich/nervt), Abhaken und auf später Verschieben,
-dazu das Protokoll der letzten 7 Tage und den Stand jedes Detektors.
+- Es **beobachtet das ganze Haus von selbst**. Kein YAML, keine Regeln, keine
+  Labels: Es liest Geräteklassen, Namen, Bereiche und die Langzeitstatistik,
+  die Home Assistant ohnehin führt, und lernt, was bei dir normal ist.
+- Es **filtert**. Jeder Befund bekommt Punkte aus Dringlichkeit, Wichtigkeit,
+  Neuheit und deinen bisherigen Bewertungen. Nur das Wichtigste kommt als
+  Push, der Rest im Tagesbrief oder im Panel.
+- Es **verteilt**. Jede Person bekommt nur die für sie freigeschalteten
+  Kategorien, zu einem passenden Moment: Ruhezeit, Tagesbudget, „wenn sie
+  heimkommt“.
+- Es **begründet und lernt**. Jeder Hinweis sagt, warum. „Hilfreich“ und
+  „Nervt“ ändern, wie laut dieselbe Situation beim nächsten Mal ist.
+- Es **schaltet nie selbst**, wo es darauf ankommt: Schlösser, Alarmanlagen,
+  Sirenen, Ventile, Garagentore und Tore werden nie automatisch geschaltet.
 
-Detektoren: Fenster offen bei Regen, zu lange offen, niemand zu Hause und etwas
-offen, Batterie schwach, Gerät meldet sich seit Stunden nicht, Abweichung vom
-Normalwert (auch eine gestiegene nächtliche Grundlast), Gerät fertig
-(Waschmaschine, Trockner, Spülmaschine über den Leistungssensor oder das Label
-`nudoro_appliance`), täglicher Lauf blieb aus (Label `nudoro_daily_run`, etwa an
-der Poolpumpe) und Sensor hängt (Batterie-Thermometer, das 12 h nichts sendet).
-Bewertungen wirken: Zweimal „nervt“ für dieselbe Situation halbiert ihre
-Punkte, sie landet dann im Tagesbrief statt als Push.
+> **Stand:** früh, aber schon gut nutzbar. Nudoro startet im
+> **Schattenmodus**: Es protokolliert nur, was es gesagt hätte, damit du es
+> bewerten kannst, bevor jemand einen Push bekommt.
 
-Ohne Einrichtung kommen dazu: Sicherheitsalarm (Wasser, Rauch, Gas, CO, Hitze –
-immer kritisch), Bewegung im Haus, während alle weg sind, Kühl- oder
-Gefriergerät kühlt ohne Pause (Nudoro lernt die übliche Laufzeit), Normalwerte für Raumtemperatur, Feuchte und CO₂
-(Außen- und Wettersensoren bleiben draußen), Heizen bei offenem Fenster im
-selben Bereich, Heizung ohne Wirkung, und für Zähler der Wochenvergleich mit
-den Vorjahren. Nudoro sucht sich das Außenthermometer selbst und erkennt,
-welche Zähler dem Wetter folgen; für die zählt, ob der Verbrauch zum Wetter
-der Woche passt. Im Panel zeigt „Automatisch beobachtet“, was Nudoro gefunden
-hat. Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
-Die Sensoren „Offene Befunde“ und „Schattenprotokoll“ zeigen, was Nudoro
-gemeldet hätte.
+### Was Nudoro von selbst bemerkt
 
-**Normalwerte** kommen aus der Langzeitstatistik von Home Assistant: acht
-Wochen, getrennt nach Werktag und Wochenende und nach Stunde, mit Median und
-Streuung. Wer diese Historie hat, braucht keine Lernphase. Beobachtet werden
-Leistung, Energie, Gas und Wasser, aber nicht Erzeugung, Einspeisung und
-Speicher (PV, Wechselrichter, Batterien, Netzeinspeisung, Wallbox). Mit dem
-Label `nudoro_baseline` kommt jeder andere Sensor mit Statistik dazu, etwa das
-Thermometer der Gefriertruhe. Gemeldet wird, wenn ein Sensor drei Stunden am
-Stück oder einen ganzen Tag deutlich vom Üblichen abweicht.
+| Bereich | Befund | Woran es das erkennt |
+| --- | --- | --- |
+| Sicherheit | **Sicherheitsalarm**: Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an. Immer kritisch | Geräteklasse |
+| Sicherheit | **Bewegung bei Abwesenheit**: Bewegung im Haus, während alle weg sind | Personen; Außen- und Kamerasensoren zählen nicht |
+| Sicherheit | **Niemand zu Hause** und ein Fenster, eine Tür oder das Garagentor ist offen | Personen und Kontakte |
+| Wetter und Gebäude | **Fenster und Regen**: Fenster offen, Regen in der nächsten Stunde | Stündliche Vorhersage der Wetter-Entität |
+| Wetter und Gebäude | **Zu lange offen**: Fenster 2 h, Tür oder Garagentor 15 min | Kontakte und Abdeckungen |
+| Heizung und Energie | **Heizen bei offenem Fenster**: Thermostat heizt, ein Fenster im selben Bereich ist seit 10 min offen | Thermostate und Bereiche |
+| Heizung und Energie | **Heizung ohne Wirkung**: heizt seit 2 h, der Raum liegt noch 1 °C unter dem Ziel und wird nicht wärmer | Thermostat-Temperaturen |
+| Heizung und Energie | **Abweichung vom Normalwert**: Verbrauch oder Raumklima drei Stunden am Stück oder einen ganzen Tag weit weg vom Üblichen | Langzeitstatistik (siehe unten) |
+| Heizung und Energie | **Grundlast gestiegen**: niedrigste Nachtstunde beim Strom deutlich über den üblichen Nächten | Langzeitstatistik |
+| Heizung und Energie | **Woche auffällig**: die letzten 7 Tage eines Zählers weit weg von derselben Jahreszeit früherer Jahre oder von dem, was das Wetter erklärt | Tageswerte aus bis zu vier Jahren, Außentemperatur |
+| Haushalt | **Gerät fertig**: Waschmaschine, Trockner oder Spülmaschine ist durch | Leistungssensor (Name oder in den Optionen gewählt) |
+| Haushalt | **Kühlt ohne Pause**: Kompressor von Kühlschrank oder Gefriertruhe läuft dreimal so lang wie sonst | Leistungssensor; Nudoro lernt die übliche Laufzeit |
+| Haushalt | **Täglicher Lauf blieb aus**: was täglich laufen muss (Poolpumpe), war 26 h aus | In den Optionen gewählt |
+| Gerätezustand | **Batterie schwach**: Wechselbatterie unter 15 %, ein Befund pro Gerät | Akkus (Handys, Hausspeicher) bleiben draußen |
+| Gerätezustand | **Meldet sich nicht**: Kontakt-, Sicherheits-, Klimasensor, Abdeckung oder Schloss 6 h nicht erreichbar | Verfügbarkeit |
+| Gerätezustand | **Sensor hängt**: Batterie-Thermometer ist erreichbar, sendet aber 12 h nichts | Zeit der letzten Meldung |
 
-**Scharf schalten:** Auf der Seite der Integration **Empfänger hinzufügen**
-(Benachrichtigungsdienst `mobile_app_…`, optional die Person, Admin oder
-freigeschaltete Kategorien), dann den Schalter **Schattenmodus** ausschalten.
-In den Optionen stellst du Tagesbrief, Ruhezeit und Unterbrechungen pro Tag
-ein. Sofort-Hinweise kommen als Push mit *Abhaken*, *Später*, *Nervt* und
-*Hilfreich*, alles andere im Tagesbrief. Kritische Befunde kommen immer durch.
-Ist die Situation vorbei, verschwindet der Push vom Handy.
+Im Panel zeigt **„Automatisch beobachtet“**, was Nudoro bei dir gefunden hat:
+wie viele Fenster, Melder, Thermostate, Zähler und so weiter, welches
+Außenthermometer es vorschlägt und welche Zähler dem Wetter folgen.
 
-**Assist und KI:** Nudoro meldet sich als LLM-API „Nudoro“ an. Im
-Sprachassistenten oder im MCP-Server ausgewählt, beantwortet sie „Gibt es
-was?“. Die Werkzeuge lesen nur Befunde und nehmen Antworten entgegen; schalten
-können sie nichts.
+### Normalwerte, Jahreszeit und Wetter
+
+Home Assistant führt für jeden Sensor mit `state_class` eine stündliche
+Langzeitstatistik, über Jahre. Nudoro baut daraus je Sensor ein Profil der
+letzten acht Wochen (Werktag und Wochenende, jede Stunde) mit Median und
+robuster Streuung, sodass einzelne Ausreißer es kaum verschieben. Mit dieser
+Historie gibt es keine Lernphase; neue Sensoren werden nach einer Woche
+beurteilt.
+
+- Von selbst beobachtet: Leistung, Energie, Gas und Wasser, aber nicht
+  Erzeugung, Einspeisung und Speicher (PV, Wechselrichter, Batterien, Netz,
+  Wallbox); Raumtemperatur, Feuchte und CO₂, aber nicht Außen-, Wetter- und
+  Chip-Temperaturen.
+- Bei Zählern wird die letzte Woche mit derselben Jahreszeit aus bis zu vier
+  Vorjahren verglichen.
+- Nudoro **schlägt dein Außenthermometer vor** und prüft je Zähler, ob sein
+  Tagesverbrauch der Kälte folgt. Für diese Zähler zählt, ob der Verbrauch zum
+  Wetter der Woche passt: Eine kalte Woche ist kein Fehler, eine milde Woche
+  mit hohem Heizverbrauch schon.
+- Kleine absolute Änderungen zählen nie (zum Beispiel unter 30 W oder 2 °C).
+
+### Wie Befunde ankommen
+
+| Stufe | Wann | Wie |
+| --- | --- | --- |
+| Sofort | Hohe Punkte oder kritisch | Push mit **Abhaken**, **Später**, **Nervt**, **Hilfreich** |
+| Nächster Moment | Bald wissenswert | Push, sobald die Person zu Hause ist |
+| Tagesbrief | Kann warten | Eine Nachricht am Tag zur eingestellten Zeit |
+| Auf Nachfrage | Niedrige Punkte | Panel, Sensor, Aktionen und KI-Agenten |
+
+- Die **Ruhezeit** hält alles außer Kritischem zurück; was danach noch offen
+  ist, kommt dann.
+- Ein **Tagesbudget** pro Person begrenzt die Pushes, der Rest wandert in den
+  Brief.
+- **Kritisches** kommt immer durch und geht an alle Admins.
+- Ist die Situation vorbei (Fenster zu), verschwindet der Push vom Handy.
+  *Abhaken* blendet einen Befund aus, bis die Situation vorbei ist; *Später*
+  erinnert in einer Stunde erneut.
+
+### Einrichtung – ohne YAML und ohne Entwicklerwerkzeuge
+
+1. In HACS `https://github.com/FabianWeyerstall/ha-nudoro` als
+   benutzerdefiniertes Repository vom Typ *Integration* hinzufügen, **Nudoro**
+   installieren und neu starten.
+2. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Nudoro.** Die
+   vorgeschlagene Wetter-Entität übernehmen (optional). Nudoro startet im
+   Schattenmodus.
+3. **Nudoro** in der Seitenleiste öffnen. Unter *Detektoren* bei *Automatisch
+   beobachtet* das **vorgeschlagene Außenthermometer bestätigen** oder ein
+   anderes wählen. Ein paar Tage bewerten, was der Schattenmodus protokolliert.
+4. Auf der Seite der Integration für jedes Handy **Empfänger hinzufügen**:
+   Benachrichtigungsdienst der Companion App, optional die Person, und *Admin*
+   oder die Kategorien für diese Person.
+5. **Schattenmodus** ausschalten (Schalter am Nudoro-Gerät oder in den
+   Optionen).
+
+Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
+
+- **Zustellung**: Uhrzeit des Tagesbriefs, Ruhezeit, Unterbrechungen pro Tag.
+- **Geräte**: Außenthermometer, was täglich laufen muss, Geräte mit
+  „fertig“-Meldung, Kühl- und Gefriergeräte, deren Namen Nudoro nicht erkennt,
+  weitere Sensoren für Normalwerte und Geräte, die Nudoro ignorieren soll. Ein
+  Gerät lässt sich auch direkt an einem Befund im Panel ignorieren.
+
+Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
+`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`)
+funktionieren weiter, gebraucht werden sie nicht.
+
+### Was du in Home Assistant bekommst
+
+- **Nudoro-Panel** in der Seitenleiste (Admins): offene Befunde mit
+  *Hilfreich*, *Nervt*, *Abhaken*, *Später* und *Gerät ignorieren*; das
+  Protokoll der letzten 7 Tage; ausgeblendete Befunde; Statistik je Detektor;
+  die automatische Übersicht; Empfänger und Zustellung.
+- **Sensoren** „Offene Befunde“ und „Schattenprotokoll“, **Schalter**
+  „Schattenmodus“, **Knopf** „Tagesbrief jetzt senden“, **Ereignis** „Neuer
+  Befund“ (Ereignistyp = Kategorie) und das Bus-Ereignis `nudoro_finding`.
+- **Aktionen** `nudoro.get_findings`, `nudoro.feedback`, `nudoro.acknowledge`,
+  `nudoro.snooze`, `nudoro.send_digest`.
+- **Assist und KI-Agenten**: eine LLM-API namens *Nudoro*. Im
+  Sprachassistenten oder im MCP-Server auswählen und „Gibt es was?“ fragen. Die
+  Werkzeuge lesen nur Befunde und nehmen Antworten entgegen; schalten können
+  sie nichts.
+- **Diagnose** mit allen gespeicherten Befunden.
+
+### Grundsätze
+
+- **Funktioniert ohne KI.** Regeln, die Normalwerte deines Hauses und
+  Vorlagen reichen. Eine KI formuliert freundlicher, über MCP können externe
+  Agenten fragen. Beides ist optional.
+- **Lieber schweigen als nerven.** Erst Schattenmodus, dann Budget, Bündeln,
+  Ruhezeit und Bewertungen, die dämpfen.
+- **Jeder Hinweis sagt, warum.**
+- **Sicherheit ist eingebaut.** Schlösser, Alarmanlagen, Sirenen, Ventile,
+  Garagentore, Tore und alles mit dem Label `nudoro_danger` werden nie
+  automatisch geschaltet und nur in der App bestätigt, nie per Sprache.
+- **Lokal zuerst.** Deine Daten bleiben in Home Assistant.
 
 ## License
 
