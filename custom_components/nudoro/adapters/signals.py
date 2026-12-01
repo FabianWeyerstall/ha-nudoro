@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import logging
 from typing import Any, Final
 
@@ -49,6 +49,7 @@ def build_snapshot(
     now: datetime,
     rain_in: timedelta | None,
     baselines: Mapping[str, BaselineReading] | None = None,
+    outdoor_days: Mapping[date, float] | None = None,
 ) -> HouseSnapshot:
     """Build the core's snapshot from the state machine and registries."""
     entity_registry = er.async_get(hass)
@@ -114,6 +115,7 @@ def build_snapshot(
         rain_expected_in=rain_in,
         baselines=baselines or {},
         timezone=dt_util.get_default_time_zone(),
+        outdoor_days=outdoor_days or {},
     )
 
 

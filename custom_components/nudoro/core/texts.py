@@ -81,6 +81,26 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"{_amount(d, 'expected', 'en')})"
         ),
         "stale": lambda d: f"{d['entity']} has sent no new value for {d['hours']} h",
+        "baseline_season_high": lambda d: (
+            f"{d['entity']}: last 7 days more than usual for this time of year "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_season_low": lambda d: (
+            f"{d['entity']}: last 7 days less than usual for this time of year "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_weather_high": lambda d: (
+            f"{d['entity']}: last 7 days more than usual for this weather "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_weather_low": lambda d: (
+            f"{d['entity']}: last 7 days less than usual for this weather "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
         "heating_window": lambda d: (
             f"{d['area']}: heating while {d['window']} has been open for "
             f"{d['minutes']} min"
@@ -131,6 +151,26 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "stale": lambda d: (
             f"{d['entity']} sendet seit {d['hours']} h keinen neuen Wert"
+        ),
+        "baseline_season_high": lambda d: (
+            f"{d['entity']}: letzte 7 Tage mehr als für diese Jahreszeit üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_season_low": lambda d: (
+            f"{d['entity']}: letzte 7 Tage weniger als für diese Jahreszeit üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_weather_high": lambda d: (
+            f"{d['entity']}: letzte 7 Tage mehr als für dieses Wetter üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_weather_low": lambda d: (
+            f"{d['entity']}: letzte 7 Tage weniger als für dieses Wetter üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
         ),
         "heating_window": lambda d: (
             f"{d['area']}: Heizung läuft, {d['window']} ist seit "

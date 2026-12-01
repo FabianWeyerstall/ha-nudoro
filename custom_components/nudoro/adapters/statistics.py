@@ -9,7 +9,7 @@ nothing to judge.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 import logging
 from typing import Any, Final
 
@@ -29,13 +29,19 @@ from ..core.baseline import (
     Profile,
     baseline_aggregation,
     build_profile,
+    is_outdoor_thermometer,
 )
+from ..core.seasonal import SEASON_YEARS, WeatherModel, fit_weather_model
 from ..core.snapshot import HouseSnapshot
 
 _LOGGER = logging.getLogger(__name__)
 
 # Statistics are read in chunks so one query never gets huge.
 _CHUNK: Final = 25
+# Daily values reach back this far for the seasonal comparison.
+_DAYS_BACK: Final = timedelta(days=366 * SEASON_YEARS + 21)
+# The outdoor thermometer only needs the last year and a bit.
+_OUTDOOR_DAYS_BACK: Final = timedelta(days=400)
 
 
 def _chunks(items: list[str], size: int) -> Iterable[list[str]]:
@@ -76,6 +82,10 @@ class BaselineSource:
         self._units: dict[str, str | None] = {}
         self._profiles: dict[str, Profile] = {}
         self._recent: dict[str, tuple[HourValue, ...]] = {}
+        self._days: dict[str, dict[date, float]] = {}
+        self._models: dict[str, WeatherModel] = {}
+        self.outdoor_entity: str | None = None
+        self.outdoor_days: dict[date, float] = {}
         self.profiled_at: datetime | None = None
         self.refreshed_at: datetime | None = None
 
@@ -94,6 +104,8 @@ class BaselineSource:
                 unit=self._units.get(entity_id),
                 profile=self._profiles.get(entity_id, Profile()),
                 recent=self._recent.get(entity_id, ()),
+                days=self._days.get(entity_id, {}),
+                weather_model=self._models.get(entity_id),
             )
             for entity_id, aggregation in self._watched.items()
             if entity_id in self._profiles
@@ -107,6 +119,8 @@ class BaselineSource:
             "watched": len(self._watched),
             "ready": ready,
             "learning": len(self._watched) - ready,
+            "outdoor_entity": self.outdoor_entity,
+            "weather_sensitive": sorted(self._models),
             "profiled_at": None
             if self.profiled_at is None
             else self.profiled_at.isoformat(),
@@ -163,8 +177,63 @@ class BaselineSource:
         self._watched = {key: watched[key] for key in profiles}
         self._units = units
         self._profiles = profiles
+        await self._async_refresh_days(snapshot, now)
         self.profiled_at = now
         await self.async_refresh_recent(now)
+
+    async def _async_refresh_days(self, snapshot: HouseSnapshot, now: datetime) -> None:
+        """Read daily values of meters and the outdoor temperature."""
+        end = _local_midnight(now, 0)
+        meters = sorted(
+            entity_id
+            for entity_id, aggregation in self._watched.items()
+            if aggregation is Aggregation.CHANGE
+        )
+        days: dict[str, dict[date, float]] = {}
+        for chunk in _chunks(meters, _CHUNK):
+            rows = await self._async_read(_read_days, end - _DAYS_BACK, end, chunk)
+            for entity_id in chunk:
+                days[entity_id] = _day_values(rows.get(entity_id, []), "change")
+        self._days = days
+
+        candidates = sorted(
+            entity.entity_id
+            for entity in snapshot.entities
+            if is_outdoor_thermometer(entity)
+        )
+        best: tuple[str | None, dict[date, float]] = (None, {})
+        for chunk in _chunks(candidates, _CHUNK):
+            rows = await self._async_read(
+                _read_days, end - _OUTDOOR_DAYS_BACK, end, chunk
+            )
+            for entity_id in chunk:
+                values = _day_values(rows.get(entity_id, []), "mean")
+                if len(values) > len(best[1]):
+                    best = (entity_id, values)
+        self.outdoor_entity, self.outdoor_days = best
+
+        today = now.astimezone(dt_util.get_default_time_zone()).date()
+        self._models = {
+            entity_id: model
+            for entity_id, values in days.items()
+            if (
+                model := fit_weather_model(
+                    values, self.outdoor_days, today, self._units.get(entity_id)
+                )
+            )
+            is not None
+        }
+
+    async def _async_read(
+        self, reader: Any, start: datetime, end: datetime, chunk: list[str]
+    ) -> dict[str, list[Any]]:
+        try:
+            return await get_instance(self.hass).async_add_executor_job(
+                reader, self.hass, start, end, set(chunk)
+            )
+        except Exception:
+            _LOGGER.warning("Could not read statistics for %s", chunk, exc_info=True)
+            return {}
 
     async def async_refresh_recent(self, now: datetime) -> None:
         """Read the completed hours since yesterday's local midnight."""
@@ -196,6 +265,31 @@ def _read_metadata(hass: HomeAssistant, ids: set[str]) -> dict[str, str | None]:
         statistic_id: meta.get("unit_of_measurement")
         for statistic_id, (_, meta) in get_metadata(hass, statistic_ids=ids).items()
     }
+
+
+def _day_values(rows: Iterable[Mapping[str, Any]], kind: str) -> dict[date, float]:
+    tz = dt_util.get_default_time_zone()
+    values: dict[date, float] = {}
+    for row in rows:
+        raw = row.get(kind)
+        start = row.get("start")
+        if raw is None or start is None:
+            continue
+        start_at = (
+            start
+            if isinstance(start, datetime)
+            else datetime.fromtimestamp(float(start), UTC)
+        )
+        values[start_at.astimezone(tz).date()] = float(raw)
+    return values
+
+
+def _read_days(
+    hass: HomeAssistant, start: datetime, end: datetime, ids: set[str]
+) -> dict[str, list[Any]]:
+    return statistics_during_period(
+        hass, start, end, ids, "day", None, {"mean", "change"}
+    )
 
 
 def _read_hours(
