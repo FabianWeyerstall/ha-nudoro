@@ -11,7 +11,16 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .const import CONF_IGNORED_ENTITIES, CONF_OUTDOOR_ENTITY, DOMAIN
+from .adapters.targets import normalize_target
+from .const import (
+    CONF_APPLIANCE_ENTITIES,
+    CONF_BASELINE_ENTITIES,
+    CONF_COOLING_ENTITIES,
+    CONF_DAILY_RUN_ENTITIES,
+    CONF_IGNORED_ENTITIES,
+    CONF_OUTDOOR_ENTITY,
+    DOMAIN,
+)
 from .core.detectors import DETECTOR_IDS
 from .core.models import FeedbackKind, Finding
 from .core.report import (
@@ -24,6 +33,13 @@ from .core.scoring import DEFAULT_THRESHOLDS
 from .runtime import NudoroRuntime
 
 MAX_LOG_ENTRIES: Final = 200
+DEVICE_LISTS: Final = (
+    CONF_DAILY_RUN_ENTITIES,
+    CONF_APPLIANCE_ENTITIES,
+    CONF_COOLING_ENTITIES,
+    CONF_BASELINE_ENTITIES,
+    CONF_IGNORED_ENTITIES,
+)
 MAX_SNOOZE_MINUTES: Final = 7 * 24 * 60
 
 _RATINGS: Final = {
@@ -46,6 +62,12 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_send_digest,
         ws_set_outdoor,
         ws_ignore,
+        ws_devices,
+        ws_set_list,
+        ws_recipients,
+        ws_save_recipient,
+        ws_remove_recipient,
+        ws_new_normal,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.data[_REGISTERED] = True
@@ -269,3 +291,126 @@ def ws_ignore(
         ignored.discard(msg["entity_id"])
     runtime.set_option(CONF_IGNORED_ENTITIES, sorted(ignored))
     connection.send_result(msg["id"], {"ignored": sorted(ignored)})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "nudoro/devices"})
+@callback
+def ws_devices(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the special device lists and what can be added to them."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    connection.send_result(msg["id"], runtime.device_lists())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/set_list",
+        vol.Required("key"): vol.In(DEVICE_LISTS),
+        vol.Required("entity_ids"): [str],
+    }
+)
+@callback
+def ws_set_list(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Replace one of the special device lists; the entry reloads."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    entity_ids = sorted(dict.fromkeys(msg["entity_ids"]))
+    runtime.set_option(msg["key"], entity_ids)
+    connection.send_result(msg["id"], {msg["key"]: entity_ids})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "nudoro/recipients"})
+@callback
+def ws_recipients(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the recipients and the phones, persons and categories to choose."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    connection.send_result(msg["id"], runtime.recipients_info())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/save_recipient",
+        vol.Optional("recipient_id"): vol.Any(str, None),
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=64)),
+        vol.Required("target"): str,
+        vol.Optional("admin", default=False): bool,
+        vol.Optional("categories", default=[]): [str],
+        vol.Optional("person"): vol.Any(str, None),
+    }
+)
+@callback
+def ws_save_recipient(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Add or change a recipient. Takes effect at once, no reload."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    target = normalize_target(hass, msg["target"])
+    if target is None:
+        connection.send_error(
+            msg["id"], "unknown_target", "Notification target not found"
+        )
+        return
+    recipient_id = runtime.save_recipient(
+        recipient_id=msg.get("recipient_id"),
+        name=msg["name"].strip(),
+        target=target,
+        admin=msg["admin"],
+        categories=msg["categories"],
+        person=msg.get("person"),
+    )
+    runtime.async_store_changed()
+    connection.send_result(msg["id"], {"recipient_id": recipient_id})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "nudoro/remove_recipient", vol.Required("recipient_id"): str}
+)
+@callback
+def ws_remove_recipient(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Remove a recipient."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    if not runtime.remove_recipient(msg["recipient_id"]):
+        connection.send_error(msg["id"], "not_found", "Recipient not found")
+        return
+    runtime.async_store_changed()
+    connection.send_result(msg["id"], {"removed": msg["recipient_id"]})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "nudoro/new_normal", vol.Required("finding_id"): str}
+)
+@websocket_api.async_response
+async def ws_new_normal(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Accept a lasting change and relearn the normal values."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    if (finding := runtime.store.find(msg["finding_id"])) is None:
+        connection.send_error(msg["id"], "not_found", "Finding not found")
+        return
+    entity_ids = await runtime.async_new_normal(finding)
+    connection.send_result(msg["id"], {"relearning": entity_ids})

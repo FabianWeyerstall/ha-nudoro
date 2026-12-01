@@ -63,11 +63,23 @@ class Engine:
         self._thresholds = thresholds
         self._novelty_window = novelty_window
 
-    def run(self, snapshot: HouseSnapshot, detectors: Iterable[Detector]) -> RunResult:
+    def run(
+        self,
+        snapshot: HouseSnapshot,
+        detectors: Iterable[Detector],
+        *,
+        hold: frozenset[str] = frozenset(),
+    ) -> RunResult:
         """Evaluate all detectors against the snapshot.
 
         Findings of detectors that are not in ``detectors`` (for example
         because the user switched them off) are closed.
+
+        A finding is not closed while one of its entities is unavailable or
+        unknown: missing data is no evidence that the situation is over. The
+        findings of detectors in ``hold`` are not closed at all, for example
+        while normal values are still being read after a start. This keeps
+        restarts from closing and reopening findings.
         """
         result = RunResult()
         active_ids: set[str] = set()
@@ -89,7 +101,12 @@ class Engine:
                 seen.add(candidate.key)
                 if candidate.key not in open_keys:
                     result.new.append(self.admit(candidate, snapshot.now))
+            if detector.id in hold:
+                continue
             for key in open_keys - seen:
+                finding = self.store.get_open(key)
+                if finding is not None and _lacks_data(finding, snapshot):
+                    continue
                 if (closed := self.store.close(key, snapshot.now)) is not None:
                     result.closed.append(closed)
         orphaned = [
@@ -131,3 +148,15 @@ class Engine:
         # IMMEDIATE, NEXT_MOMENT and PULL_ONLY stay SCORED until delivery
         # exists (step 3) or someone asks for open findings.
         return finding
+
+
+_NO_DATA = frozenset({"unavailable", "unknown"})
+
+
+def _lacks_data(finding: Finding, snapshot: HouseSnapshot) -> bool:
+    """Return whether an entity of the finding currently has no state."""
+    for entity_id in finding.entity_ids:
+        entity = snapshot.get(entity_id)
+        if entity is not None and entity.state in _NO_DATA:
+            return True
+    return False

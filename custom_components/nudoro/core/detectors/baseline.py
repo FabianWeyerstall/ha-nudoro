@@ -16,12 +16,26 @@ from ..baseline import (
 )
 from ..models import Category, Finding
 from ..seasonal import seasonal_deviation, weather_deviation
-from ..snapshot import HouseSnapshot
+from ..snapshot import EntitySnapshot, HouseSnapshot
 
 DETECTOR_ID: Final = "baseline"
 _CONSUMPTION_CLASSES: Final = frozenset({"power", "energy", "gas", "water"})
-# Base load only makes sense for electricity.
-_BASE_LOAD_CLASSES: Final = frozenset({"power", "energy"})
+# Heating follows the weather; its sensors get the weekly weather check only.
+_HEATING_PARTS: Final = (
+    "heizung",
+    "heiz",
+    "wärmepumpe",
+    "waermepumpe",
+    "heat pump",
+    "heatpump",
+    "heat_pump",
+    "heating",
+)
+
+
+def _is_heating(entity: EntitySnapshot) -> bool:
+    text = f"{entity.entity_id} {entity.name} {entity.device_name or ''}".lower()
+    return any(part in text for part in _HEATING_PARTS)
 
 
 def _rounded(value: float) -> float:
@@ -61,59 +75,73 @@ class BaselineDetector:
         """Return findings for sensors that are off their normal values."""
         scored: list[tuple[float, Finding]] = []
         for reading in snapshot.baselines.values():
-            hour_key = f"{self.id}:{reading.entity_id}"
-            deviation = hourly_deviation(
-                reading,
-                snapshot.now,
-                snapshot.timezone,
-                hours=self.hours,
-                threshold=self.threshold_close
-                if hour_key in open_keys
-                else self.threshold,
-            )
-            if deviation is not None:
-                scored.append(
-                    (deviation.z, self._finding(snapshot, reading, deviation, hour_key))
-                )
-            day_key = f"{self.id}_day:{reading.entity_id}"
-            day = daily_deviation(
-                reading,
-                snapshot.now,
-                snapshot.timezone,
-                threshold=self.day_threshold_close
-                if day_key in open_keys
-                else self.day_threshold,
-            )
-            if day is not None:
-                scored.append((day.z, self._finding(snapshot, reading, day, day_key)))
             entity = snapshot.get(reading.entity_id)
+            # Heating follows the weather. Hours, days and nights of a heat
+            # pump are judged by the weekly weather check only.
+            follows_weather = reading.weather_model is not None or (
+                entity is not None and _is_heating(entity)
+            )
+            checks: list[tuple[str, Deviation | None]] = []
+            if not follows_weather:
+                hour_key = f"{self.id}:{reading.entity_id}"
+                checks.append(
+                    (
+                        hour_key,
+                        hourly_deviation(
+                            reading,
+                            snapshot.now,
+                            snapshot.timezone,
+                            hours=self.hours,
+                            threshold=self.threshold_close
+                            if hour_key in open_keys
+                            else self.threshold,
+                        ),
+                    )
+                )
+                day_key = f"{self.id}_day:{reading.entity_id}"
+                checks.append(
+                    (
+                        day_key,
+                        daily_deviation(
+                            reading,
+                            snapshot.now,
+                            snapshot.timezone,
+                            threshold=self._day(day_key, open_keys),
+                        ),
+                    )
+                )
+                # The base load is about power that never stops; meters of
+                # the same device would only repeat it.
+                if (
+                    entity is not None
+                    and entity.device_class == "power"
+                    and reading.aggregation is Aggregation.MEAN
+                ):
+                    night_key = f"{self.id}_night:{reading.entity_id}"
+                    checks.append(
+                        (
+                            night_key,
+                            night_deviation(
+                                reading,
+                                snapshot.now,
+                                snapshot.timezone,
+                                threshold=self._day(night_key, open_keys),
+                            ),
+                        )
+                    )
             week_key = f"{self.id}_week:{reading.entity_id}"
-            week = self._week(
-                snapshot,
-                reading,
-                self.day_threshold_close
-                if week_key in open_keys
-                else self.day_threshold,
-            )
-            if week is not None:
-                scored.append(
-                    (week.z, self._finding(snapshot, reading, week, week_key))
+            checks.append(
+                (
+                    week_key,
+                    self._week(snapshot, reading, self._day(week_key, open_keys)),
                 )
-            if entity is None or entity.device_class not in _BASE_LOAD_CLASSES:
-                continue
-            night_key = f"{self.id}_night:{reading.entity_id}"
-            night = night_deviation(
-                reading,
-                snapshot.now,
-                snapshot.timezone,
-                threshold=self.day_threshold_close
-                if night_key in open_keys
-                else self.day_threshold,
             )
-            if night is not None:
-                scored.append(
-                    (night.z, self._finding(snapshot, reading, night, night_key))
-                )
+            scored += [
+                (deviation.z, self._finding(snapshot, reading, deviation, key))
+                for key, deviation in checks
+                if deviation is not None
+            ]
+        scored = self._one_per_device(snapshot, scored, open_keys)
         scored.sort(key=lambda item: item[0], reverse=True)
         kept = scored[: self.max_findings]
         # Findings that are already open stay open even if stronger ones
@@ -125,6 +153,33 @@ class BaselineDetector:
             if item[1].key in open_keys and item[1].key not in kept_keys
         ]
         return [finding for _, finding in kept]
+
+    def _day(self, key: str, open_keys: frozenset[str]) -> float:
+        return self.day_threshold_close if key in open_keys else self.day_threshold
+
+    @staticmethod
+    def _one_per_device(
+        snapshot: HouseSnapshot,
+        scored: list[tuple[float, Finding]],
+        open_keys: frozenset[str],
+    ) -> list[tuple[float, Finding]]:
+        """Keep one finding per device and kind of check.
+
+        A heat pump with a power sensor, an energy meter and a daily meter
+        would otherwise report the same thing three times. A finding that is
+        already open wins, then the strongest.
+        """
+        best: dict[tuple[str, str], tuple[float, Finding]] = {}
+        for z, finding in scored:
+            entity_id = finding.entity_ids[0]
+            entity = snapshot.get(entity_id)
+            owner = entity.device_id if entity and entity.device_id else entity_id
+            kind = finding.key.split(":", 1)[0]
+            rank = (finding.key in open_keys, z)
+            current = best.get((owner, kind))
+            if current is None or rank > (current[1].key in open_keys, current[0]):
+                best[(owner, kind)] = (z, finding)
+        return list(best.values())
 
     @staticmethod
     def _week(

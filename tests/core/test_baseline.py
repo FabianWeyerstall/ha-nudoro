@@ -281,24 +281,79 @@ class TestSelection:
         assert baseline_aggregation(ignored, snap) is None
 
     @pytest.mark.parametrize(
-        ("entity_id", "name", "watched"),
+        ("entity_id", "name", "sibling", "watched"),
         [
-            ("sensor.wohnzimmer_temperatur", "Wohnzimmer Temperatur", True),
-            ("sensor.gefriertruhe_temperatur", "Gefriertruhe", True),
-            ("sensor.bad_luftfeuchte", "Bad Feuchte", True),
-            ("sensor.aussentemperatur", "Außentemperatur", False),
-            ("sensor.wetterstation_temperature", "Wetterstation", False),
-            ("sensor.pool_temperatur", "Pool Wasser", False),
-            ("sensor.esp32_chip_temperature", "", False),
+            ("sensor.wohnzimmer_temperatur", "Wohnzimmer Temperatur", "humidity", True),
+            ("sensor.gefriertruhe_temperatur", "Gefriertruhe", "battery", True),
+            ("sensor.bad_luftfeuchte", "Bad Feuchte", None, True),
+            ("sensor.aussentemperatur", "Außentemperatur", "humidity", False),
+            ("sensor.wetterstation_temperature", "Wetterstation", "humidity", False),
+            ("sensor.pool_temperatur", "Pool Wasser", "battery", False),
+            ("sensor.esp32_chip_temperature", "", "humidity", False),
+            # Appliances, by name or by a power meter on the device.
+            ("sensor.bambulab_x1c_bed_temperature", "Druckbett", None, False),
+            ("sensor.backofen_garraumtemperatur", "Backofen", None, False),
+            ("sensor.kueche_geraet_temperatur", "Gerät", "power", False),
+            # Mains-powered room thermometers, as on a floor heating.
+            ("sensor.bad_fussboden_temperatur", "Bad Raumtemperatur", "room", True),
+            # Set points are no measurements.
+            ("sensor.bambulab_zieltemperatur", "Zieltemperatur", "humidity", False),
         ],
     )
     def test_indoor_climate_by_default(
-        self, entity_id: str, name: str, watched: bool
+        self, entity_id: str, name: str, sibling: str | None, watched: bool
     ) -> None:
-        snap = HouseSnapshot(now=NOW)
         device_class = "humidity" if "feuchte" in entity_id else "temperature"
-        sensor = self.sensor(entity_id, device_class=device_class, name=name)
+        sensor = self.sensor(
+            entity_id, device_class=device_class, name=name, device_id="dev"
+        )
+        others = []
+        if sibling == "room":
+            # No siblings at all, but placed in a room.
+            sensor = EntitySnapshot(
+                sensor.entity_id,
+                "21",
+                NOW,
+                name=name,
+                device_class="temperature",
+                state_class="measurement",
+                device_id="dev",
+                area="Bad",
+            )
+        elif sibling:
+            others.append(
+                self.sensor("sensor.sibling", device_class=sibling, device_id="dev")
+            )
+        snap = HouseSnapshot(now=NOW, entities=(sensor, *others))
         assert (baseline_aggregation(sensor, snap) is not None) is watched
+
+    def test_thermostat_devices_count_as_rooms(self) -> None:
+        sensor = self.sensor(
+            "sensor.schlueter_bad_temperature",
+            device_class="temperature",
+            device_id="t",
+        )
+        thermostat = EntitySnapshot("climate.schlueter_bad", "heat", NOW, device_id="t")
+        snap = HouseSnapshot(now=NOW, entities=(sensor, thermostat))
+        assert baseline_aggregation(sensor, snap) is Aggregation.MEAN
+
+    def test_duplicates_and_inverters_stay_out(self) -> None:
+        snap = HouseSnapshot(now=NOW)
+        meter = EntitySnapshot(
+            "sensor.heizung_pro_tag",
+            "5",
+            NOW,
+            device_class="energy",
+            state_class="total_increasing",
+            platform="utility_meter",
+        )
+        assert baseline_aggregation(meter, snap) is None
+        sungrow = self.sensor(
+            "sensor.gosungrow_5297167_actual_energy",
+            device_class="energy",
+            state_class="total_increasing",
+        )
+        assert baseline_aggregation(sungrow, snap) is None
 
     def test_weather_platforms_and_diagnostics_stay_out(self) -> None:
         snap = HouseSnapshot(now=NOW)
@@ -449,3 +504,56 @@ class TestNight:
             house(item, entities=[water]), frozenset()
         )
         assert not [f for f in findings if f.key.startswith("baseline_night:")]
+
+
+class TestNoiseFilters:
+    def test_seen_before_is_not_reported(self) -> None:
+        """A lamp used now and then: today's use happened in the history too."""
+        history = []
+        for item in freezer_history():
+            # Usually off, but on some evenings for three hours at 200 W.
+            day = item.start.astimezone(BERLIN)
+            on = day.day % 9 == 0 and 11 <= day.hour <= 13
+            history.append(HourValue(item.start, 200.0 if on else 0.0))
+        item = reading(history, recent([200, 200, 200]), entity_id="sensor.lamp")
+        assert hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4) is None
+        # Something it never did before still counts.
+        item = reading(history, recent([600, 600, 600]), entity_id="sensor.lamp")
+        assert hourly_deviation(item, NOW, BERLIN, hours=3, threshold=4) is not None
+
+    def test_one_finding_per_device(self) -> None:
+        power = EntitySnapshot(
+            "sensor.wp_power", "900", NOW, device_class="power", device_id="wp"
+        )
+        energy = EntitySnapshot(
+            "sensor.wp_energy", "1", NOW, device_class="energy", device_id="wp"
+        )
+        readings = [
+            reading(
+                freezer_history(), recent([400, 400, 400]), entity_id=power.entity_id
+            ),
+            reading(
+                freezer_history(), recent([300, 300, 300]), entity_id=energy.entity_id
+            ),
+        ]
+        findings = BaselineDetector().evaluate(
+            house(*readings, entities=[power, energy]), frozenset()
+        )
+        assert [f.key for f in findings] == ["baseline:sensor.wp_power"]
+        # The open one stays, even if the other is stronger now.
+        findings = BaselineDetector().evaluate(
+            house(*readings, entities=[power, energy]),
+            frozenset({"baseline:sensor.wp_energy"}),
+        )
+        assert [f.key for f in findings] == ["baseline:sensor.wp_energy"]
+
+    def test_heating_only_by_weather(self) -> None:
+        pump = EntitySnapshot(
+            "sensor.waermepumpe_leistung", "900", NOW, device_class="power"
+        )
+        item = reading(
+            freezer_history(), recent([400, 400, 400]), entity_id=pump.entity_id
+        )
+        assert (
+            BaselineDetector().evaluate(house(item, entities=[pump]), frozenset()) == []
+        )
