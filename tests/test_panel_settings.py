@@ -426,8 +426,8 @@ async def test_wait_times(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -
     [finding] = runtime.store.open_findings()
     assert finding.detector == "open_too_long"
 
-    # Back to the default: nothing custom is stored.
-    runtime.set_wait_times({"window": 120})
+    # Back to learning: nothing custom is stored.
+    runtime.set_wait_times({"window": None})
     assert "wait_times" not in entry.options
 
 
@@ -439,12 +439,12 @@ async def test_wait_times_from_the_panel(
     client = await hass_ws_client(hass)
     result = await ws_call(client, type="nudoro/set_wait_times", door=5, garage=30)
     assert result["result"] == {
-        "window": 120,
-        "door": 5,
-        "garage": 30,
-        "heating_window": 10,
+        "wait_times": {"window": 120, "door": 5, "garage": 30, "heating_window": 10},
+        "fixed_waits": ["door", "garage"],
     }
     assert entry.options["wait_times"] == {"door": 5, "garage": 30}
+    result = await ws_call(client, type="nudoro/set_wait_times", door=None)
+    assert result["result"]["fixed_waits"] == ["garage"]
     bad = await ws_call(client, type="nudoro/set_wait_times", door=0)
     assert not bad["success"]
 
@@ -508,3 +508,16 @@ async def test_test_digest_always_arrives(
     [message] = sent
     assert "Nothing new, all is well." in message.data["message"]
     assert "Shadow mode is on" in message.data["message"]
+
+
+async def test_all_clear_switch(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The all-clear message is on by default and can be switched off."""
+    entry = await setup_nudoro(hass)
+    assert entry.runtime_data.delivery_status()["all_clear"] is True
+    client = await hass_ws_client(hass)
+    result = await ws_call(client, type="nudoro/set_all_clear", enabled=False)
+    assert result["result"] == {"all_clear": False}
+    assert entry.options["all_clear"] is False
+    assert entry.runtime_data.all_clear is False

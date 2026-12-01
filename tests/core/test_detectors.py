@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 from custom_components.nudoro.core.detectors import DETECTOR_IDS, build_detectors
@@ -17,7 +18,11 @@ from custom_components.nudoro.core.detectors.openings import (
     open_openings,
 )
 from custom_components.nudoro.core.models import Category
-from custom_components.nudoro.core.snapshot import EntitySnapshot
+from custom_components.nudoro.core.snapshot import (
+    EntitySnapshot,
+    HouseSnapshot,
+    learn_open_habit,
+)
 from custom_components.nudoro.core.texts import finding_text
 
 from .helpers import NOW, entity, snapshot
@@ -464,3 +469,101 @@ class TestOutage:
             for i in range(6)
         ]
         assert find_outages(snapshot(*templates, *unknown)) == {}
+
+
+class TestLearnedOpenTimes:
+    """How long a window or door usually stays open is learned per opening."""
+
+    def history(self, minutes: list[int]) -> list[tuple]:
+        changes, start = [], NOW - timedelta(days=20)
+        for i, length in enumerate(minutes):
+            opened = start + timedelta(hours=8 * i)
+            changes += [(opened, "on"), (opened + timedelta(minutes=length), "off")]
+        return changes
+
+    def test_learning_from_history(self) -> None:
+        habit = learn_open_habit(self.history([5, 6, 8, 10, 12, 7, 9, 11, 6, 20]))
+        assert habit.count == 10
+        assert habit.ready
+        assert habit.usual == timedelta(minutes=20)
+        assert habit.limit() == timedelta(minutes=30)
+
+    def test_bounces_and_lost_contact_do_not_count(self) -> None:
+        changes = [
+            (NOW - timedelta(hours=3), "on"),
+            (NOW - timedelta(hours=3) + timedelta(seconds=5), "off"),
+            (NOW - timedelta(hours=2), "on"),
+            (NOW - timedelta(hours=1), "unavailable"),
+            (NOW - timedelta(minutes=30), "on"),
+        ]
+        assert learn_open_habit(changes).count == 0
+
+    def test_open_longer_than_usual(self) -> None:
+        habit = learn_open_habit(self.history([5, 6, 8, 10, 12, 7, 9, 11, 6, 20]))
+        bath = entity(
+            "binary_sensor.fenster_bad",
+            "on",
+            device_class="window",
+            since=timedelta(minutes=31),
+            name="Fenster Bad",
+        )
+        snap = HouseSnapshot(
+            now=NOW, entities=(bath,), open_habits={bath.entity_id: habit}
+        )
+        [finding] = OpenTooLongDetector().evaluate(snap, NONE)
+        assert finding.reason_data == {
+            "entity": "Fenster Bad",
+            "minutes": 31,
+            "usual": 20,
+        }
+        assert finding_text(finding, "de") == (
+            "Fenster Bad ist seit 31 min offen, üblich sind bis 20 min"
+        )
+        # A fixed wait time wins over what was learned.
+        fixed = OpenTooLongDetector(fixed=frozenset({"window"}))
+        assert fixed.evaluate(snap, NONE) == []
+
+    def test_a_door_usually_open_long_is_left_alone(self) -> None:
+        habit = learn_open_habit(
+            self.history([120, 180, 150, 200, 90, 240, 100, 160, 130, 170])
+        )
+        terrace = entity(
+            "binary_sensor.terrassentuer",
+            "on",
+            device_class="door",
+            since=timedelta(hours=2),
+        )
+        snap = HouseSnapshot(
+            now=NOW, entities=(terrace,), open_habits={terrace.entity_id: habit}
+        )
+        assert OpenTooLongDetector().evaluate(snap, NONE) == []
+        # Without enough history the fixed 15 minutes apply.
+        assert len(OpenTooLongDetector().evaluate(snapshot(terrace), NONE)) == 1
+
+    def test_opened_by_an_automation_or_a_person(self) -> None:
+        roof = replace(
+            entity(
+                "cover.dachfenster",
+                "open",
+                device_class="window",
+                since=timedelta(hours=3),
+            ),
+            origin="automation",
+            origin_name="Nachts lüften",
+        )
+        assert OpenTooLongDetector().evaluate(snapshot(roof), NONE) == []
+        garage = replace(
+            entity(
+                "cover.garage",
+                "open",
+                device_class="garage",
+                since=timedelta(minutes=20),
+                name="Garagentor",
+            ),
+            origin="person",
+            origin_name="Ina",
+        )
+        [finding] = OpenTooLongDetector().evaluate(snapshot(garage), NONE)
+        assert finding_text(finding, "en") == (
+            "Garagentor has been open for 20 min (opened by Ina)"
+        )

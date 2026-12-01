@@ -6,10 +6,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from types import MappingProxyType
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from ..models import Category, Finding
-from ..snapshot import EntitySnapshot, HouseSnapshot, is_excluded
+from ..snapshot import EntitySnapshot, HouseSnapshot, OpenHabit, is_excluded
 from .base import entity_finding
 
 OpeningKind = Literal["window", "door", "garage"]
@@ -135,12 +135,29 @@ def _default_open_limits() -> Mapping[OpeningKind, timedelta]:
 
 @dataclass(frozen=True)
 class OpenTooLongDetector:
-    """A window, door or garage door has been open for too long."""
+    """A window, door or garage door has been open for too long.
+
+    "Too long" is learned per window and door: longer than it usually stays
+    open in this home. Until there is enough history, or for kinds with a
+    fixed wait time, ``limits`` applies. Something an automation opened is
+    left alone: it was opened on purpose and the automation closes it.
+    """
 
     id: str = "open_too_long"
     limits: Mapping[OpeningKind, timedelta] = field(
         default_factory=_default_open_limits, hash=False
     )
+    # Kinds with a wait time set by hand: no learning for those.
+    fixed: frozenset[str] = frozenset()
+
+    def limit_for(
+        self, entity: EntitySnapshot, kind: OpeningKind, snapshot: HouseSnapshot
+    ) -> tuple[timedelta, OpenHabit | None]:
+        """Return the limit for one opening, and the habit it came from."""
+        habit = snapshot.open_habits.get(entity.entity_id)
+        if kind not in self.fixed and habit is not None and habit.ready:
+            return habit.limit(), habit
+        return self.limits[kind], None
 
     def evaluate(
         self, snapshot: HouseSnapshot, open_keys: frozenset[str]
@@ -148,12 +165,19 @@ class OpenTooLongDetector:
         """Report openings that stayed open past their limit."""
         findings: list[Finding] = []
         for entity, kind in open_openings(snapshot):
-            limit = self.limits[kind]
+            if entity.origin == "automation":
+                continue
+            limit, habit = self.limit_for(entity, kind, snapshot)
             elapsed = entity.unchanged_for(snapshot.now)
             if elapsed < limit:
                 continue
             ratio = elapsed / limit
             minutes = int(elapsed.total_seconds() // 60)
+            data: dict[str, Any] = {"minutes": minutes}
+            if habit is not None:
+                data["usual"] = max(1, int(habit.usual.total_seconds() // 60))
+            if entity.origin == "person" and entity.origin_name:
+                data["by"] = entity.origin_name
             is_entry = kind in ("door", "garage")
             findings.append(
                 entity_finding(
@@ -163,7 +187,7 @@ class OpenTooLongDetector:
                         Category.SECURITY if is_entry else Category.WEATHER_BUILDING
                     ),
                     reason=f"{entity.display_name} has been open for {minutes} min",
-                    reason_data={"minutes": minutes},
+                    reason_data=data,
                     urgency=0.3 + 0.2 * (ratio - 1.0),
                     importance=0.7 if is_entry else 0.4,
                     detected_at=snapshot.now,

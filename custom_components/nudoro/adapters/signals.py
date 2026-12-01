@@ -8,7 +8,7 @@ import logging
 from typing import Any, Final
 
 from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     area_registry as ar,
@@ -18,7 +18,7 @@ from homeassistant.helpers import (
 from homeassistant.util import dt as dt_util
 
 from ..core.baseline import BaselineReading
-from ..core.snapshot import EntitySnapshot, HouseSnapshot
+from ..core.snapshot import EntitySnapshot, HouseSnapshot, OpenHabit
 from ..core.weather import rain_expected_in
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,10 +53,13 @@ def build_snapshot(
     extra_labels: Mapping[str, frozenset[str]] | None = None,
     *,
     keep_all: bool = False,
+    open_habits: Mapping[str, OpenHabit] | None = None,
+    origins: Mapping[str, tuple[str, str | None]] | None = None,
 ) -> HouseSnapshot:
     """Build the core's snapshot from the state machine and registries."""
     entity_registry = er.async_get(hass)
     device_registry = dr.async_get(hass)
+    who = OriginLookup(hass)
     area_registry = ar.async_get(hass)
     entities: list[EntitySnapshot] = []
     for state in hass.states.async_all(WATCHED_DOMAINS):
@@ -99,6 +102,10 @@ def build_snapshot(
                 entity_id=state.entity_id,
                 state=state.state,
                 last_changed=state.last_changed,
+                origin=(origin := (origins or {}).get(state.entity_id) or who(state))[
+                    0
+                ],
+                origin_name=origin[1],
                 name=state.name,
                 device_class=device_class,
                 area=area.name if area else None,
@@ -126,6 +133,7 @@ def build_snapshot(
         baselines=baselines or {},
         timezone=dt_util.get_default_time_zone(),
         outdoor_days=outdoor_days or {},
+        open_habits=open_habits or {},
     )
 
 
@@ -157,3 +165,36 @@ async def async_rain_expected_in(
             raw = entity_response.get("forecast") or []
             forecast = [item for item in raw if isinstance(item, dict)]
     return rain_expected_in(forecast, now, current_condition=state.state)
+
+
+class OriginLookup:
+    """Tell who made a state change: a person, an automation or the device.
+
+    Home Assistant hands every change a context: a person's changes carry
+    their user, an automation's or script's carry the event that started it.
+    A change with neither came from the device itself.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+        self._people: dict[str, str] | None = None
+        self._runs: dict[str, str] | None = None
+
+    def __call__(self, state: State) -> tuple[str, str | None]:
+        context = state.context
+        if context.user_id:
+            if self._people is None:
+                self._people = {
+                    str(person.attributes["user_id"]): person.name
+                    for person in self._hass.states.async_all("person")
+                    if person.attributes.get("user_id")
+                }
+            return "person", self._people.get(context.user_id)
+        if context.parent_id:
+            if self._runs is None:
+                self._runs = {
+                    run.context.id: run.name
+                    for run in self._hass.states.async_all(("automation", "script"))
+                }
+            return "automation", self._runs.get(context.id)
+        return "device", None
