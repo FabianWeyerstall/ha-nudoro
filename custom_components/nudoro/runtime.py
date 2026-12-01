@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
 import logging
+from types import MappingProxyType
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import (
     CALLBACK_TYPE,
@@ -29,6 +30,7 @@ from homeassistant.util import dt as dt_util
 from .adapters.channels import PushChannel, parse_action
 from .adapters.signals import WATCHED_DOMAINS, async_rain_expected_in, build_snapshot
 from .adapters.statistics import BaselineSource
+from .adapters.targets import notify_targets
 from .const import (
     BASELINE_PROFILE_HOUR,
     BASELINE_PROFILE_MINUTE,
@@ -64,7 +66,12 @@ from .const import (
     WEATHER_REFRESH_INTERVAL,
     signal_updated,
 )
-from .core.baseline import BASELINE_LABEL, OUTDOOR_LABEL, is_outdoor_thermometer
+from .core.baseline import (
+    BASELINE_LABEL,
+    OUTDOOR_LABEL,
+    baseline_aggregation,
+    is_outdoor_thermometer,
+)
 from .core.coverage import coverage
 from .core.delivery import (
     DEFAULT_DAILY_BUDGET,
@@ -77,12 +84,18 @@ from .core.delivery import (
     due_pushes,
 )
 from .core.detectors import DETECTOR_IDS, Detector, build_detectors
-from .core.detectors.household import APPLIANCE_LABEL, COOLING_LABEL, DAILY_RUN_LABEL
+from .core.detectors.household import (
+    APPLIANCE_LABEL,
+    COOLING_LABEL,
+    DAILY_RUN_LABEL,
+    is_appliance,
+    is_cooling,
+)
 from .core.engine import Engine
 from .core.lifecycle import can_transition, transition
 from .core.models import Category, FeedbackKind, Finding, FindingStatus
 from .core.policy import SafetyPolicy
-from .core.snapshot import IGNORE_LABEL
+from .core.snapshot import IGNORE_LABEL, EntitySnapshot
 from .core.store import FindingStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -107,6 +120,9 @@ def _parse_time(value: Any, default: time) -> time:
             pass
     return default
 
+
+# Words that make a switch a likely "must run daily" candidate.
+_PUMP_WORDS = ("pump", "zirkulation", "circulation", "filter", "umwaelz", "umwälz")
 
 # Device lists in the options and the labels they stand for.
 _OPTION_LABELS = {
@@ -222,6 +238,7 @@ class NudoroRuntime:
             self.store = FindingStore.from_dict(data)
             self.engine.store = self.store
             self._restore_sent(data.get("sent", {}))
+            self._restore_relearn(data.get("relearn", {}))
         hass = self.hass
         self._unsubscribers += [
             async_track_time_interval(
@@ -357,6 +374,31 @@ class NudoroRuntime:
             return
         self.async_store_changed()
 
+    async def async_new_normal(
+        self, finding: Finding, now: datetime | None = None
+    ) -> list[str]:
+        """Accept a lasting change: relearn the normal values from now on.
+
+        For a device that got a new job (a smart plug now runs a heater), the
+        old history is no longer normal. The finding is acknowledged and the
+        sensors learn again, quietly, until a week of new values is there.
+        """
+        now = now or dt_util.utcnow()
+        entity_ids = [
+            entity_id
+            for entity_id in finding.entity_ids
+            if entity_id in self.baseline.readings
+        ] or list(finding.entity_ids)
+        for entity_id in entity_ids:
+            self.baseline.relearn_since[entity_id] = now
+        self.store.acknowledge(finding.uid, now)
+        await self.async_clear_notifications(finding)
+        self.async_store_changed()
+        self.hass.async_create_task(
+            self._async_baseline_profiles(now), eager_start=False
+        )
+        return entity_ids
+
     async def async_snooze(self, finding: Finding, until: datetime) -> None:
         """Hide a finding until ``until``, then remind its recipients again."""
         self.store.snooze(finding.uid, until)
@@ -411,6 +453,144 @@ class NudoroRuntime:
         ]
         candidates.sort(key=lambda item: (not item["suggested"], item["name"].lower()))
         return candidates
+
+    def device_lists(self) -> dict[str, Any]:
+        """Return the special device lists with what can be added to each.
+
+        ``auto`` names what Nudoro already treats that way on its own, so the
+        lists only need what it cannot recognise.
+        """
+        snapshot = build_snapshot(self.hass, dt_util.utcnow(), None)
+        options = self.entry.options
+        names = {entity.entity_id: entity.display_name for entity in snapshot.entities}
+
+        def pick(
+            entities: list[EntitySnapshot], suggest: Any = None
+        ) -> list[dict[str, Any]]:
+            items = [
+                {
+                    "entity_id": entity.entity_id,
+                    "name": entity.display_name,
+                    "suggested": bool(suggest and suggest(entity)),
+                }
+                for entity in entities
+            ]
+            items.sort(key=lambda item: (not item["suggested"], item["name"].lower()))
+            return items
+
+        power = [
+            e
+            for e in snapshot.entities
+            if e.domain == "sensor" and e.device_class == "power"
+        ]
+        runners = [
+            e
+            for e in snapshot.entities
+            if e.domain in ("switch", "input_boolean", "fan")
+        ] + power
+        with_statistics = [
+            e
+            for e in snapshot.entities
+            if e.domain == "sensor"
+            and e.state_class is not None
+            and baseline_aggregation(e, snapshot) is None
+        ]
+        lists = {
+            CONF_DAILY_RUN_ENTITIES: (
+                runners,
+                lambda e: any(w in e.entity_id for w in _PUMP_WORDS),
+                [],
+            ),
+            CONF_APPLIANCE_ENTITIES: (
+                power,
+                None,
+                [e.display_name for e in power if is_appliance(e)],
+            ),
+            CONF_COOLING_ENTITIES: (
+                power,
+                None,
+                [e.display_name for e in power if is_cooling(e)],
+            ),
+            CONF_BASELINE_ENTITIES: (with_statistics, None, []),
+        }
+        result: dict[str, Any] = {}
+        for key, (candidates, suggest, auto) in lists.items():
+            chosen = list(options.get(key) or [])
+            result[key] = {
+                "selected": [
+                    {"entity_id": entity_id, "name": names.get(entity_id, entity_id)}
+                    for entity_id in chosen
+                ],
+                "candidates": [
+                    item
+                    for item in pick(candidates, suggest)
+                    if item["entity_id"] not in chosen
+                ],
+                "auto": sorted(auto),
+            }
+        return result
+
+    def recipients_info(self) -> dict[str, Any]:
+        """Return recipients and what can be chosen for a new one."""
+        return {
+            "recipients": [
+                {
+                    "id": recipient.id,
+                    "name": recipient.name,
+                    "target": recipient.notify_service,
+                    "admin": recipient.admin,
+                    "categories": sorted(c.value for c in recipient.categories),
+                    "person": recipient.person_entity,
+                }
+                for recipient in self.recipients
+            ],
+            "targets": notify_targets(self.hass),
+            "persons": [
+                {"entity_id": state.entity_id, "name": state.name}
+                for state in self.hass.states.async_all("person")
+            ],
+            "categories": [category.value for category in Category],
+        }
+
+    def save_recipient(
+        self,
+        *,
+        recipient_id: str | None,
+        name: str,
+        target: str,
+        admin: bool,
+        categories: list[str],
+        person: str | None,
+    ) -> str:
+        """Add or change a recipient (a config subentry). Return its ID."""
+        data: dict[str, Any] = {
+            CONF_NOTIFY_SERVICE: target,
+            CONF_ADMIN: admin,
+            CONF_CATEGORIES: [
+                c for c in categories if c in Category._value2member_map_
+            ],
+        }
+        if person:
+            data[CONF_PERSON] = person
+        entries = self.hass.config_entries
+        if recipient_id and (subentry := self.entry.subentries.get(recipient_id)):
+            entries.async_update_subentry(self.entry, subentry, data=data, title=name)
+            return recipient_id
+        subentry = ConfigSubentry(
+            data=MappingProxyType(data),
+            subentry_type=SUBENTRY_RECIPIENT,
+            title=name,
+            unique_id=None,
+        )
+        entries.async_add_subentry(self.entry, subentry)
+        return subentry.subentry_id
+
+    def remove_recipient(self, recipient_id: str) -> bool:
+        """Remove a recipient. Return whether it existed."""
+        if recipient_id not in self.entry.subentries:
+            return False
+        self.hass.config_entries.async_remove_subentry(self.entry, recipient_id)
+        return True
 
     def set_option(self, key: str, value: Any) -> None:
         """Change one option from the panel; the entry reloads."""
@@ -510,8 +690,19 @@ class NudoroRuntime:
             except (TypeError, ValueError, IndexError):
                 continue
 
+    def _restore_relearn(self, data: Any) -> None:
+        if not isinstance(data, dict):
+            return
+        for entity_id, value in data.items():
+            if (since := dt_util.parse_datetime(str(value))) is not None:
+                self.baseline.relearn_since[entity_id] = since
+
     def _data_to_store(self) -> dict[str, Any]:
         data = self.store.to_dict()
+        data["relearn"] = {
+            entity_id: since.isoformat()
+            for entity_id, since in self.baseline.relearn_since.items()
+        }
         data["sent"] = {
             recipient_id: [day.isoformat(), count]
             for recipient_id, (day, count) in self._sent.items()

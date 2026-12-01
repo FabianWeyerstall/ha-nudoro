@@ -290,9 +290,12 @@ class TestSelection:
             ("sensor.wetterstation_temperature", "Wetterstation", "humidity", False),
             ("sensor.pool_temperatur", "Pool Wasser", "battery", False),
             ("sensor.esp32_chip_temperature", "", "humidity", False),
-            # Appliances: no humidity, no battery on the device.
+            # Appliances, by name or by a power meter on the device.
             ("sensor.bambulab_x1c_bed_temperature", "Druckbett", None, False),
             ("sensor.backofen_garraumtemperatur", "Backofen", None, False),
+            ("sensor.kueche_geraet_temperatur", "Gerät", "power", False),
+            # Mains-powered room thermometers, as on a floor heating.
+            ("sensor.bad_fussboden_temperatur", "Bad Raumtemperatur", "room", True),
             # Set points are no measurements.
             ("sensor.bambulab_zieltemperatur", "Zieltemperatur", "humidity", False),
         ],
@@ -305,12 +308,34 @@ class TestSelection:
             entity_id, device_class=device_class, name=name, device_id="dev"
         )
         others = []
-        if sibling:
+        if sibling == "room":
+            # No siblings at all, but placed in a room.
+            sensor = EntitySnapshot(
+                sensor.entity_id,
+                "21",
+                NOW,
+                name=name,
+                device_class="temperature",
+                state_class="measurement",
+                device_id="dev",
+                area="Bad",
+            )
+        elif sibling:
             others.append(
                 self.sensor("sensor.sibling", device_class=sibling, device_id="dev")
             )
         snap = HouseSnapshot(now=NOW, entities=(sensor, *others))
         assert (baseline_aggregation(sensor, snap) is not None) is watched
+
+    def test_thermostat_devices_count_as_rooms(self) -> None:
+        sensor = self.sensor(
+            "sensor.schlueter_bad_temperature",
+            device_class="temperature",
+            device_id="t",
+        )
+        thermostat = EntitySnapshot("climate.schlueter_bad", "heat", NOW, device_id="t")
+        snap = HouseSnapshot(now=NOW, entities=(sensor, thermostat))
+        assert baseline_aggregation(sensor, snap) is Aggregation.MEAN
 
     def test_duplicates_and_inverters_stay_out(self) -> None:
         snap = HouseSnapshot(now=NOW)

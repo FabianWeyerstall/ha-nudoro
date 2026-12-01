@@ -60,11 +60,11 @@
             },
             "data_description": {
               "outdoor_entity": "Pre-filled with Nudoro's suggestion. Saving confirms it. Used to check consumption against the weather.",
-              "daily_run_entities": "For example the pool pump: a finding if it stayed off for 26 h.",
-              "appliance_entities": "Power sensors of washing machines, dryers or dishwashers whose names Nudoro does not recognise.",
-              "cooling_entities": "Power sensors of fridges or freezers whose names Nudoro does not recognise.",
-              "baseline_entities": "Any other sensor with statistics, for example a freezer thermometer.",
-              "ignored_entities": "Devices Nudoro should leave alone. You can also ignore a device right from a finding in the panel."
+              "daily_run_entities": "For example the pool pump: a finding if it stayed off for 26 h. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
+              "appliance_entities": "Power sensors of washing machines, dryers or dishwashers whose names Nudoro does not recognise. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
+              "cooling_entities": "Power sensors of fridges or freezers whose names Nudoro does not recognise. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
+              "baseline_entities": "Any other sensor with statistics, for example a freezer thermometer. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
+              "ignored_entities": "Devices Nudoro should leave alone. You can also ignore a device right from a finding in the panel. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors."
             }
           }
         }
@@ -84,14 +84,14 @@
           "description": "Who gets which findings, on which phone.",
           "data": {
             "name": "Name",
-            "notify_service": "Notification service",
+            "notify_service": "Phone or notify entity",
             "person": "Person",
             "admin": "Admin",
             "categories": "Categories"
           },
           "data_description": {
             "name": "How Nudoro names this recipient.",
-            "notify_service": "Usually the Companion App: mobile_app_… Buttons work only there.",
+            "notify_service": "Phones with the Companion App (with buttons), notify entities like Telegram or a display, or other services. Buttons work only in the Companion App.",
             "person": "Optional. \"Next moment\" findings then wait until this person is at home.",
             "admin": "Admins get every category, whatever is ticked below.",
             "categories": "What this recipient gets. New members start with none."
@@ -101,13 +101,13 @@
           "title": "Edit recipient",
           "data": {
             "name": "Name",
-            "notify_service": "Notification service",
+            "notify_service": "Phone or notify entity",
             "person": "Person",
             "admin": "Admin",
             "categories": "Categories"
           },
           "data_description": {
-            "notify_service": "Usually the Companion App: mobile_app_… Buttons work only there.",
+            "notify_service": "Phones with the Companion App (with buttons), notify entities like Telegram or a display, or other services. Buttons work only in the Companion App.",
             "person": "Optional. \"Next moment\" findings then wait until this person is at home.",
             "admin": "Admins get every category, whatever is ticked below.",
             "categories": "What this recipient gets."
