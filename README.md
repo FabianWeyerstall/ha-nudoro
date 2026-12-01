@@ -122,6 +122,39 @@ there is no learning phase; new sensors are judged after a week.
   the phone. *Got it* hides a finding until its situation ends; *Later*
   reminds you in an hour.
 
+## How findings are scored
+
+Every finding gets an **importance from 0 to 100**. In the panel, tap it to
+see exactly this calculation for that finding. Four parts add up to the base:
+
+| Part | Up to | What counts |
+| --- | --- | --- |
+| Urgency | 35 | How soon something should happen. Door open while nobody is home: 90 %. Weak battery: 10–30 %. |
+| Significance | 25 | How bad it would be. Water alarm: 100 %. Unusual consumption: 50–60 %. |
+| Category | 20 | Security 100 %, weather and building 80 %, energy and device health 60 %, household 50 %, comfort 30 %. |
+| Can act | 20 | Full points when you can do something about it. |
+
+The base is then scaled:
+
+- **Repeats**: the same situation again within 24 hours counts half the
+  second time, a third the third time, and so on.
+- **Your ratings** (*Yes, helpful* / *No, annoying* in the panel, *Helpful*
+  / *Annoying* on the push) for the same situation count most, those for the
+  whole detector a little. Two "annoying" for the same window halve its importance,
+  one "helpful" raises it by half. The factor stays between 0.4 and 1.6. Ratings
+  count for as long as findings are kept (30 days).
+- **Critical** findings (water, smoke, gas, CO) never drop below 80, whatever
+  the ratings say.
+
+The result decides the tier: **from 75 immediately, from 55 the next moment,
+from 35 the daily brief, from 15 on request**. Below 15 Nudoro stays silent.
+
+Two examples:
+
+- Front door open, nobody home: 31.5 + 22.5 + 20 + 20 = **94 → immediately**.
+- Remote control battery at 0 %: 10.5 + 10 + 12 + 20 = **53 → daily brief**
+  (just below the next moment).
+
 ## Setup – no YAML, no developer tools
 
 1. In HACS, add `https://github.com/FabianWeyerstall/ha-nudoro` as a custom
@@ -150,20 +183,25 @@ Everything else is in the integration's **options**, in two sections:
   also be ignored straight from a finding in the panel.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
-`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`) still
-work for those who prefer them, but nobody needs them.
+`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) still work for those
+who prefer them, but nobody needs them.
 
 ## What you get in Home Assistant
 
 - **Nudoro panel** in the sidebar (admins): a summary at the top ("All calm"
-  or what needs attention), open findings with *Got it*, *Later*, 👍, 👎 and
-  *Ignore this device*; the history of the last seven days by day; hidden
+  or what needs attention), open findings with *Got it*, *Later* and
+  *Ignore this device*, the question **"Should Nudoro tell you things like
+  this?"** (*Yes, helpful* / *No, annoying*: the answer is how Nudoro learns
+  what to push and what to keep quiet), plus a button per device that opens Home Assistant's
+  own dialog with its values, history and settings (rename it there); the
+  history of the last seven days by day; hidden
   findings; the automatic overview with the outdoor thermometer to confirm;
   special devices; each detector's statistics; recipients (add, edit,
   remove) and delivery. Every finding shows its
   **importance** from 0 to 100 and its tier; tap it to see what it is made of
   (urgency, significance, category, whether you can act, repeats, your
-  ratings) and from which value a push comes.
+  ratings) and from which value a push comes; see
+  [How findings are scored](#how-findings-are-scored).
 - **Sensors** "Open findings" and "Shadow log", **switch** "Shadow mode",
   **button** "Send daily brief now", **event** "New finding" (event type =
   category) and the bus event `nudoro_finding`.
@@ -183,9 +221,12 @@ work for those who prefer them, but nobody needs them.
 - **Rather silent than annoying.** Shadow mode first, budget, bundling, quiet
   hours, ratings that dampen.
 - **Every hint says why.**
-- **Safety is built in.** Locks, alarm panels, sirens, valves, garage doors,
-  gates and anything labelled `nudoro_danger` are never switched
-  automatically and can only be confirmed in the app, never by voice.
+- **Safety is built in.** Nudoro switches nothing today; it only reports.
+  For actions it may suggest later, a fixed rule already applies: locks,
+  alarm panels, sirens, valves, garage doors and gates are never switched
+  automatically and can only be confirmed in the app, never by voice. Other
+  dangerous devices (oven, fan heater) will get their own list in the panel
+  with that feature; there is nothing to set up for it now.
 - **Local first.** Your data stays in Home Assistant.
 
 ## Development
@@ -331,6 +372,41 @@ beurteilt.
   *Abhaken* blendet einen Befund aus, bis die Situation vorbei ist; *Später*
   erinnert in einer Stunde erneut.
 
+### Wie Befunde gewertet werden
+
+Jeder Befund bekommt eine **Wichtigkeit von 0 bis 100**. Im Panel zeigt ein
+Tippen darauf genau diese Rechnung für den Befund. Vier Teile ergeben die
+Grundpunkte:
+
+| Teil | Bis zu | Was zählt |
+| --- | --- | --- |
+| Dringlichkeit | 35 | Wie bald etwas passieren sollte. Tür offen, niemand zu Hause: 90 %. Schwache Batterie: 10–30 %. |
+| Bedeutung | 25 | Wie schlimm es wäre. Wasseralarm: 100 %. Ungewöhnlicher Verbrauch: 50–60 %. |
+| Kategorie | 20 | Sicherheit 100 %, Wetter und Gebäude 80 %, Energie und Gerätezustand 60 %, Haushalt 50 %, Komfort 30 %. |
+| Man kann etwas tun | 20 | Volle Punkte, wenn du etwas dagegen tun kannst. |
+
+Danach wird skaliert:
+
+- **Wiederholung**: Dieselbe Situation innerhalb von 24 Stunden zählt beim
+  zweiten Mal halb, beim dritten Mal ein Drittel und so weiter.
+- **Deine Bewertungen** (*Ja, hilfreich* / *Nein, nervt* im Panel,
+  *Hilfreich* / *Nervt* am Push) für dieselbe Situation zählen am meisten,
+  die für den ganzen Detektor ein wenig. Zweimal „nervt“ für dasselbe Fenster
+  halbieren die Wichtigkeit, einmal „hilfreich“ hebt sie um die Hälfte. Der Faktor
+  bleibt zwischen 0,4 und 1,6. Bewertungen zählen, solange die Befunde
+  aufbewahrt werden (30 Tage).
+- **Kritische** Befunde (Wasser, Rauch, Gas, CO) fallen nie unter 80, egal
+  wie bewertet wurde.
+
+Das Ergebnis bestimmt die Stufe: **ab 75 sofort, ab 55 im nächsten Moment,
+ab 35 im Tagesbrief, ab 15 auf Nachfrage**. Unter 15 schweigt Nudoro.
+
+Zwei Beispiele:
+
+- Haustür offen, niemand zu Hause: 31,5 + 22,5 + 20 + 20 = **94 → sofort**.
+- Batterie der Fernbedienung bei 0 %: 10,5 + 10 + 12 + 20 = **53 →
+  Tagesbrief** (knapp unter dem nächsten Moment).
+
 ### Einrichtung – ohne YAML und ohne Entwicklerwerkzeuge
 
 1. In HACS `https://github.com/FabianWeyerstall/ha-nudoro` als
@@ -363,21 +439,26 @@ Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
   einem Befund im Panel ignorieren.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
-`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`)
-funktionieren weiter, gebraucht werden sie nicht.
+`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) funktionieren weiter,
+gebraucht werden sie nicht.
 
 ### Was du in Home Assistant bekommst
 
 - **Nudoro-Panel** in der Seitenleiste (Admins): oben eine Zusammenfassung
   („Alles ruhig“ oder was Aufmerksamkeit braucht), offene Befunde mit
-  *Abhaken*, *Später*, 👍, 👎 und *Dieses Gerät ignorieren*; der Verlauf der
+  *Abhaken*, *Später* und *Dieses Gerät ignorieren*, die Frage **„Soll Nudoro
+  dir so etwas melden?“** (*Ja, hilfreich* / *Nein, nervt*: daraus lernt
+  Nudoro, was es pusht und was es für sich behält), dazu je Gerät
+  ein Knopf, der den Home-Assistant-Dialog mit Werten, Verlauf und
+  Einstellungen öffnet (dort lässt es sich auch umbenennen); der Verlauf der
   letzten 7 Tage nach Tagen; ausgeblendete Befunde; die automatische Übersicht
   mit dem Außenthermometer zum Bestätigen; besondere Geräte; Statistik je
   Detektor; Empfänger (hinzufügen, bearbeiten, entfernen) und Zustellung.
   Jeder Befund zeigt seine **Wichtigkeit** von 0 bis 100 und seine
   Stufe; antippen zeigt, woraus sie sich zusammensetzt (Dringlichkeit,
   Bedeutung, Kategorie, ob man etwas tun kann, Wiederholung, deine
-  Bewertungen) und ab welchem Wert ein Push kommt.
+  Bewertungen) und ab welchem Wert ein Push kommt; siehe
+  [Wie Befunde gewertet werden](#wie-befunde-gewertet-werden).
 - **Sensoren** „Offene Befunde“ und „Schattenprotokoll“, **Schalter**
   „Schattenmodus“, **Knopf** „Tagesbrief jetzt senden“, **Ereignis** „Neuer
   Befund“ (Ereignistyp = Kategorie) und das Bus-Ereignis `nudoro_finding`.
@@ -397,9 +478,13 @@ funktionieren weiter, gebraucht werden sie nicht.
 - **Lieber schweigen als nerven.** Erst Schattenmodus, dann Budget, Bündeln,
   Ruhezeit und Bewertungen, die dämpfen.
 - **Jeder Hinweis sagt, warum.**
-- **Sicherheit ist eingebaut.** Schlösser, Alarmanlagen, Sirenen, Ventile,
-  Garagentore, Tore und alles mit dem Label `nudoro_danger` werden nie
-  automatisch geschaltet und nur in der App bestätigt, nie per Sprache.
+- **Sicherheit ist eingebaut.** Nudoro schaltet heute gar nichts, es meldet
+  nur. Für Aktionen, die es später vorschlagen darf, gilt schon jetzt eine
+  feste Regel: Schlösser, Alarmanlagen, Sirenen, Ventile, Garagentore und Tore
+  werden nie automatisch geschaltet und nur in der App bestätigt, nie per
+  Sprache. Weitere gefährliche Geräte (Backofen, Heizlüfter) bekommen mit
+  dieser Funktion eine eigene Liste im Panel; jetzt ist dafür nichts
+  einzurichten.
 - **Lokal zuerst.** Deine Daten bleiben in Home Assistant.
 
 ## License
