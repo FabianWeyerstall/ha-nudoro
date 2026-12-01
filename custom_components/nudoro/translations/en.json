@@ -103,7 +103,9 @@
         "baseline": "Far from normal values (consumption and labelled sensors)",
         "appliance_done": "Appliance done (washing machine, dryer, dishwasher)",
         "expected_run_missing": "Daily run missing (label nudoro_daily_run)",
-        "stale": "Sensor stuck (battery temperature or humidity sensor sends nothing for 12 h)"
+        "stale": "Sensor stuck (battery temperature or humidity sensor sends nothing for 12 h)",
+        "heating_window": "Heating with the window open (same area)",
+        "heating_ineffective": "Heating runs, room does not warm up"
       }
     },
     "categories": {

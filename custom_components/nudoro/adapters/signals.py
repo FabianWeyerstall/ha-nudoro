@@ -33,7 +33,13 @@ WATCHED_DOMAINS: Final = (
     "switch",
     "input_boolean",
     "fan",
+    "climate",
 )
+
+# Attributes copied into the snapshot, per domain.
+_EXTRA_ATTRIBUTES: Final = {
+    "climate": ("hvac_action", "current_temperature", "temperature"),
+}
 # In these domains only entities with a device class are useful.
 _NEEDS_DEVICE_CLASS: Final = frozenset({"binary_sensor", "sensor", "cover"})
 
@@ -95,6 +101,11 @@ def build_snapshot(
                 entity_category=None
                 if entity_category is None
                 else str(entity_category),
+                extra={
+                    key: state.attributes[key]
+                    for key in _EXTRA_ATTRIBUTES.get(state.domain, ())
+                    if key in state.attributes
+                },
             )
         )
     return HouseSnapshot(

@@ -81,6 +81,14 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"{_amount(d, 'expected', 'en')})"
         ),
         "stale": lambda d: f"{d['entity']} has sent no new value for {d['hours']} h",
+        "heating_window": lambda d: (
+            f"{d['area']}: heating while {d['window']} has been open for "
+            f"{d['minutes']} min"
+        ),
+        "heating_ineffective": lambda d: (
+            f"{d['entity']}: heating for {d['hours']} h, but the room stays at "
+            f"{_number(d['current'], 'en')} °C"
+        ),
         "appliance_done": lambda d: f"{d['entity']} is done",
         "expected_run_missing": lambda d: (
             f"{d['entity']} has not run for {d['hours']} h, it should daily"
@@ -123,6 +131,14 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "stale": lambda d: (
             f"{d['entity']} sendet seit {d['hours']} h keinen neuen Wert"
+        ),
+        "heating_window": lambda d: (
+            f"{d['area']}: Heizung läuft, {d['window']} ist seit "
+            f"{d['minutes']} min offen"
+        ),
+        "heating_ineffective": lambda d: (
+            f"{d['entity']}: Heizung läuft seit {d['hours']} h, der Raum bleibt "
+            f"bei {_number(d['current'], 'de')} °C"
         ),
         "appliance_done": lambda d: f"{d['entity']} ist fertig",
         "expected_run_missing": lambda d: (

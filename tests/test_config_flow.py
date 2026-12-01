@@ -127,13 +127,15 @@ async def test_old_entries_get_the_baseline_detector(hass: HomeAssistant) -> Non
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     assert entry.options[CONF_DETECTORS] == [
         "battery_low",
         "baseline",
         "appliance_done",
         "expected_run_missing",
         "stale",
+        "heating_window",
+        "heating_ineffective",
     ]
 
 
@@ -148,7 +150,12 @@ async def test_entries_from_0_4_get_only_the_newer_detectors(
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    assert entry.options[CONF_DETECTORS] == ["battery_low", "stale"]
+    assert entry.options[CONF_DETECTORS] == [
+        "battery_low",
+        "stale",
+        "heating_window",
+        "heating_ineffective",
+    ]
 
 
 async def test_add_and_edit_recipient(hass: HomeAssistant) -> None:
