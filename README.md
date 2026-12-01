@@ -183,8 +183,8 @@ Everything else is in the integration's **options**, in two sections:
   also be ignored straight from a finding in the panel.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
-`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`) still
-work for those who prefer them, but nobody needs them.
+`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) still work for those
+who prefer them, but nobody needs them.
 
 ## What you get in Home Assistant
 
@@ -221,9 +221,12 @@ work for those who prefer them, but nobody needs them.
 - **Rather silent than annoying.** Shadow mode first, budget, bundling, quiet
   hours, ratings that dampen.
 - **Every hint says why.**
-- **Safety is built in.** Locks, alarm panels, sirens, valves, garage doors,
-  gates and anything labelled `nudoro_danger` are never switched
-  automatically and can only be confirmed in the app, never by voice.
+- **Safety is built in.** Nudoro switches nothing today; it only reports.
+  For actions it may suggest later, a fixed rule already applies: locks,
+  alarm panels, sirens, valves, garage doors and gates are never switched
+  automatically and can only be confirmed in the app, never by voice. Other
+  dangerous devices (oven, fan heater) will get their own list in the panel
+  with that feature; there is nothing to set up for it now.
 - **Local first.** Your data stays in Home Assistant.
 
 ## Development
@@ -436,8 +439,8 @@ Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
   einem Befund im Panel ignorieren.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
-`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`, `nudoro_danger`)
-funktionieren weiter, gebraucht werden sie nicht.
+`nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) funktionieren weiter,
+gebraucht werden sie nicht.
 
 ### Was du in Home Assistant bekommst
 
@@ -475,9 +478,13 @@ funktionieren weiter, gebraucht werden sie nicht.
 - **Lieber schweigen als nerven.** Erst Schattenmodus, dann Budget, Bündeln,
   Ruhezeit und Bewertungen, die dämpfen.
 - **Jeder Hinweis sagt, warum.**
-- **Sicherheit ist eingebaut.** Schlösser, Alarmanlagen, Sirenen, Ventile,
-  Garagentore, Tore und alles mit dem Label `nudoro_danger` werden nie
-  automatisch geschaltet und nur in der App bestätigt, nie per Sprache.
+- **Sicherheit ist eingebaut.** Nudoro schaltet heute gar nichts, es meldet
+  nur. Für Aktionen, die es später vorschlagen darf, gilt schon jetzt eine
+  feste Regel: Schlösser, Alarmanlagen, Sirenen, Ventile, Garagentore und Tore
+  werden nie automatisch geschaltet und nur in der App bestätigt, nie per
+  Sprache. Weitere gefährliche Geräte (Backofen, Heizlüfter) bekommen mit
+  dieser Funktion eine eigene Liste im Panel; jetzt ist dafür nichts
+  einzurichten.
 - **Lokal zuerst.** Deine Daten bleiben in Home Assistant.
 
 ## License
