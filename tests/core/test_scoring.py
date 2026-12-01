@@ -110,3 +110,36 @@ class TestFeedbackFactor:
         assert feedback_factor((1, 0), (1, 0)) > 1.5
         assert feedback_factor((0, 20), (0, 50)) == 0.4
         assert feedback_factor((20, 0), (50, 0)) == 1.6
+
+
+class TestExplainScore:
+    def test_parts_add_up(self) -> None:
+        from custom_components.nudoro.core.models import (
+            Category,
+            Finding,
+            Severity,
+        )
+        from custom_components.nudoro.core.scoring import (
+            explain_score,
+            score_finding,
+        )
+
+        finding = Finding(
+            key="k",
+            detector="d",
+            category=Category.SECURITY,
+            reason="r",
+            urgency=0.8,
+            importance=0.6,
+            actionable=True,
+        )
+        finding.score = score_finding(finding)
+        explanation = explain_score(finding)
+        assert explanation["base"] == pytest.approx(
+            sum(explanation["parts"].values()), abs=0.2
+        )
+        assert explanation["score"] == round(100 * finding.score)
+        assert explanation["max"]["urgency"] == 35
+        assert explanation["critical_floor"] is None
+        finding.severity = Severity.CRITICAL
+        assert explain_score(finding)["critical_floor"] == 80

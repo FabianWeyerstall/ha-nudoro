@@ -116,6 +116,10 @@ class Finding:
     delivered_at: datetime | None = None
     # Recipients who got the finding in a daily brief.
     digested_to: tuple[str, ...] = ()
+    # What the score was built from besides the finding itself: how often the
+    # same situation came up in the last day and how ratings scaled it.
+    repeats: int = 0
+    feedback_factor: float = 1.0
     detected_at: datetime = field(default_factory=utcnow)
     history: list[tuple[datetime, FindingStatus]] = field(default_factory=list)
 
