@@ -74,6 +74,11 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         "nobody_home_open": lambda d: f"Nobody is home and {d['entity']} is open",
         "battery_low": lambda d: _battery(d, "en"),
         "unavailable": lambda d: f"{d['entity']} has not reported for {d['hours']} h",
+        "unavailable_group": lambda d: (
+            f"{d['source']}: {d['count']} of {d['total']} devices unreachable "
+            f"together for {_span(d['minutes'], 'en')}, most likely the "
+            "coordinator, bridge, broker or network"
+        ),
         "baseline_high": lambda d: (
             f"{d['entity']}: {d['hours']} h well above normal "
             f"({_amount(d, 'value', 'en')} instead of about "
@@ -150,6 +155,11 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "battery_low": lambda d: _battery(d, "de"),
         "unavailable": lambda d: f"{d['entity']} meldet sich seit {d['hours']} h nicht",
+        "unavailable_group": lambda d: (
+            f"{d['source']}: {d['count']} von {d['total']} Geräten seit "
+            f"{_span(d['minutes'], 'de')} gleichzeitig nicht erreichbar, "
+            "vermutlich Koordinator, Bridge, Broker oder Netzwerk"
+        ),
         "baseline_high": lambda d: (
             f"{d['entity']}: seit {d['hours']} h deutlich über normal "
             f"({_amount(d, 'value', 'de')} statt etwa "
@@ -260,6 +270,13 @@ def language_of(code: str | None) -> str:
 def ui_text(key: str, language: str) -> str:
     """Return a fixed text of notifications in ``language``."""
     return _UI[language_of(language)][key]
+
+
+def _span(minutes: int, _language: str) -> str:
+    """Return a duration as minutes, or hours from two hours on."""
+    if minutes < 120:
+        return f"{minutes} min"
+    return f"{minutes // 60} h"
 
 
 def finding_text(finding: Finding, language: str) -> str:
