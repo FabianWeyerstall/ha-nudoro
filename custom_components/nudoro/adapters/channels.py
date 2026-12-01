@@ -100,6 +100,37 @@ class PushChannel:
             },
         )
 
+    async def async_resolved(self, recipient: Recipient, finding: Finding) -> bool:
+        """Replace a finding's push with a quiet "all clear".
+
+        Same tag, so the phone swaps the warning for the all-clear instead of
+        adding a notification; no sound, no buttons.
+        """
+        language = self.language
+        data = finding.reason_data
+        subject = data.get("entity") or data.get("source")
+        message = (
+            ui_text("resolved", language).format(subject=subject)
+            if subject
+            else f"✓ {finding_text(finding, language)}"
+        )
+        return await self._async_send(
+            recipient,
+            {
+                "title": ui_text("resolved_title", language),
+                "message": message,
+                "data": {
+                    "tag": tag_for(finding),
+                    "group": "nudoro",
+                    "url": PANEL_PATH,
+                    "clickAction": PANEL_PATH,
+                    "push": {"interruption-level": "passive"},
+                    "channel": "Nudoro",
+                    "importance": "low",
+                },
+            },
+        )
+
     async def async_clear(self, recipient: Recipient, finding: Finding) -> None:
         """Remove a finding's notification from the recipient's phone."""
         if is_entity_target(recipient.notify_service):

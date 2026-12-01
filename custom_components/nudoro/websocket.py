@@ -13,6 +13,7 @@ import voluptuous as vol
 
 from .adapters.targets import normalize_target
 from .const import (
+    CONF_ALL_CLEAR,
     CONF_IGNORED_ENTITIES,
     CONF_OUTDOOR_ENTITY,
     CONF_SHADOW_MODE,
@@ -29,7 +30,7 @@ from .core.report import (
     visible_open_findings,
 )
 from .core.scoring import DEFAULT_THRESHOLDS
-from .runtime import NudoroRuntime, wait_times
+from .runtime import NudoroRuntime, fixed_waits, wait_times
 
 MAX_LOG_ENTRIES: Final = 200
 
@@ -63,6 +64,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_remove_recipient,
         ws_new_normal,
         ws_set_shadow,
+        ws_set_all_clear,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.data[_REGISTERED] = True
@@ -442,7 +444,10 @@ def ws_group_change(
     {
         vol.Required("type"): "nudoro/set_wait_times",
         **{
-            vol.Optional(key): vol.All(int, vol.Range(min=1, max=24 * 60))
+            # None: learn it (windows, doors, gates) or use the default.
+            vol.Optional(key): vol.Any(
+                None, vol.All(int, vol.Range(min=1, max=24 * 60))
+            )
             for key in DEFAULT_WAIT_TIMES
         },
     }
@@ -451,9 +456,32 @@ def ws_group_change(
 def ws_set_wait_times(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Change how long windows, doors and gates may stay open. Applies at once."""
+    """Fix or free how long windows, doors and gates may stay open. Applies at once."""
     if (runtime := _runtime(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
         return
     runtime.set_wait_times({key: msg[key] for key in DEFAULT_WAIT_TIMES if key in msg})
-    connection.send_result(msg["id"], wait_times(runtime.entry.options))
+    options = runtime.entry.options
+    connection.send_result(
+        msg["id"],
+        {
+            "wait_times": wait_times(options),
+            "fixed_waits": sorted(fixed_waits(options)),
+        },
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "nudoro/set_all_clear", vol.Required("enabled"): bool}
+)
+@callback
+def ws_set_all_clear(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Switch the all-clear message on or off. Applies at once."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    runtime.set_options({CONF_ALL_CLEAR: msg["enabled"]}, reload=False)
+    connection.send_result(msg["id"], {"all_clear": msg["enabled"]})

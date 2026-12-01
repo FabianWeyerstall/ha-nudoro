@@ -48,13 +48,17 @@ DETECTOR_IDS: Final = tuple(_FACTORIES)
 
 
 def build_detectors(
-    enabled: Iterable[str], wait_minutes: Mapping[str, int] | None = None
+    enabled: Iterable[str],
+    wait_minutes: Mapping[str, int] | None = None,
+    fixed_kinds: Iterable[str] = (),
 ) -> list[Detector]:
     """Create the enabled detectors.
 
     ``wait_minutes`` says how long a window, door or garage door may stay
     open (``window``, ``door``, ``garage``) and how long a window may be open
     while the heating runs (``heating_window``) before Nudoro says so.
+    Kinds in ``fixed_kinds`` keep that time; the others learn how long each
+    window and door usually stays open and use the time until they know.
     """
     wanted = set(enabled)
     waits = wait_minutes or {}
@@ -66,7 +70,8 @@ def build_detectors(
             if kind in waits
         }
         special["open_too_long"] = lambda: OpenTooLongDetector(
-            limits=MappingProxyType({**_default_open_limits(), **limits})
+            limits=MappingProxyType({**_default_open_limits(), **limits}),
+            fixed=frozenset(fixed_kinds),
         )
     if "heating_window" in waits:
         special["heating_window"] = lambda: HeatingWindowDetector(

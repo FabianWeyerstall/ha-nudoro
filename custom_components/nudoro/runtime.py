@@ -30,7 +30,13 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .adapters.channels import PushChannel, parse_action
-from .adapters.signals import WATCHED_DOMAINS, async_rain_expected_in, build_snapshot
+from .adapters.history import OpeningHistory
+from .adapters.signals import (
+    WATCHED_DOMAINS,
+    OriginLookup,
+    async_rain_expected_in,
+    build_snapshot,
+)
 from .adapters.statistics import BaselineSource
 from .adapters.targets import notify_targets
 from .const import (
@@ -39,6 +45,7 @@ from .const import (
     BASELINE_RECENT_MINUTE,
     BASELINE_STARTUP_DELAY,
     CONF_ADMIN,
+    CONF_ALL_CLEAR,
     CONF_APPLIANCE_ENTITIES,
     CONF_BASELINE_ENTITIES,
     CONF_CATEGORIES,
@@ -104,9 +111,10 @@ from .core.detectors.household import (
     COOLING_LABEL,
     DAILY_RUN_LABEL,
 )
+from .core.detectors.openings import openings
 from .core.engine import Engine
 from .core.lifecycle import can_transition, transition
-from .core.models import Category, FeedbackKind, Finding, FindingStatus
+from .core.models import Category, FeedbackKind, Finding, FindingStatus, Severity
 from .core.policy import SafetyPolicy
 from .core.snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot, exclude_label
 from .core.store import FindingStore
@@ -134,8 +142,17 @@ def _parse_time(value: Any, default: time) -> time:
     return default
 
 
+# States of windows, doors and gates.
+_OPEN: Final = frozenset({"on", "open", "opening"})
+_CLOSED: Final = frozenset({"off", "closed", "closing"})
+
 # How often Nudoro looks for devices that joined a group.
 MEMBER_CHECK_INTERVAL: Final = timedelta(hours=1)
+
+
+def fixed_waits(options: Mapping[str, Any]) -> set[str]:
+    """Return the opening kinds whose wait time was set by hand."""
+    return set(options.get(CONF_WAIT_TIMES) or {}) & {"window", "door", "garage"}
 
 
 def wait_times(options: Mapping[str, Any]) -> dict[str, int]:
@@ -213,8 +230,13 @@ class NudoroRuntime:
         self.shadow_mode: bool = options.get(CONF_SHADOW_MODE, DEFAULT_SHADOW_MODE)
         self.weather_entity: str | None = options.get(CONF_WEATHER_ENTITY)
         self.detectors: list[Detector] = build_detectors(
-            options.get(CONF_DETECTORS, DETECTOR_IDS), wait_times(options)
+            options.get(CONF_DETECTORS, DETECTOR_IDS),
+            wait_times(options),
+            fixed_waits(options),
         )
+        self.openings_history = OpeningHistory(hass)
+        # Who opened each window, door or gate that is open right now.
+        self._opened_by: dict[str, tuple[str, str | None]] = {}
         self.rules = rules_from_options(options)
         self.policy = SafetyPolicy()
         self.store = FindingStore()
@@ -317,6 +339,16 @@ class NudoroRuntime:
             ),
             async_at_started(hass, self._async_started),
         ]
+        if self._learns_openings:
+            self._unsubscribers.append(
+                async_track_time_change(
+                    hass,
+                    self._async_open_habits,
+                    hour=BASELINE_PROFILE_HOUR,
+                    minute=BASELINE_PROFILE_MINUTE + 5,
+                    second=0,
+                )
+            )
         if self.baseline_enabled:
             self._unsubscribers += [
                 async_track_time_change(
@@ -352,6 +384,8 @@ class NudoroRuntime:
             self.baseline.readings if self.baseline_enabled else None,
             self.baseline.outdoor_days if self.baseline_enabled else None,
             self.extra_labels,
+            open_habits=self.openings_history.habits,
+            origins=self._opened_by,
         )
         result = self.engine.run(
             snapshot,
@@ -374,7 +408,7 @@ class NudoroRuntime:
                 self.hass.bus.async_fire(EVENT_FINDING, _event_data(finding))
                 async_dispatcher_send(self.hass, f"{self.signal}_new", finding)
             for finding in result.closed:
-                await self.async_clear_notifications(finding)
+                await self._async_resolved(finding, now)
         if not self.shadow_mode:
             changed = await self._async_push_due(now) or changed
         if changed:
@@ -575,6 +609,9 @@ class NudoroRuntime:
             }
             for entity, detail in members(snapshot, group)
         ]
+        if group == "openings":
+            for item in found:
+                item["learned"] = self.openings_history.describe(item["entity_id"])
         found.sort(
             key=lambda item: ((item["area"] or "~").lower(), item["name"].lower())
         )
@@ -595,6 +632,9 @@ class NudoroRuntime:
                 key=lambda item: (not item["suggested"], item["name"].lower()),
             ),
             "wait_times": wait_times(options) if group == "openings" else None,
+            "fixed_waits": sorted(fixed_waits(options))
+            if group == "openings"
+            else None,
         }
 
     def change_group(self, group: str, entity_id: str, action: str) -> None:
@@ -645,10 +685,20 @@ class NudoroRuntime:
                 self._async_baseline_profiles(dt_util.utcnow()), eager_start=False
             )
 
-    def set_wait_times(self, waits: dict[str, int]) -> None:
-        """Change how long things may stay open before Nudoro says so."""
-        merged = {**wait_times(self.entry.options), **waits}
-        custom = {k: v for k, v in merged.items() if DEFAULT_WAIT_TIMES.get(k) != v}
+    def set_wait_times(self, waits: Mapping[str, int | None]) -> None:
+        """Change how long things may stay open before Nudoro says so.
+
+        A number fixes the time for windows, doors or gates; None lets
+        Nudoro learn it again. The heating window time is always a number.
+        """
+        custom = dict(self.entry.options.get(CONF_WAIT_TIMES) or {})
+        for kind, minutes in waits.items():
+            if minutes is None or (
+                kind == "heating_window" and minutes == DEFAULT_WAIT_TIMES[kind]
+            ):
+                custom.pop(kind, None)
+            else:
+                custom[kind] = int(minutes)
         self.set_options({CONF_WAIT_TIMES: custom}, reload=False)
 
     def set_options(self, changes: dict[str, Any], *, reload: bool) -> None:
@@ -671,7 +721,9 @@ class NudoroRuntime:
         waits = wait_times(options)
         fresh = {
             detector.id: detector
-            for detector in build_detectors(("open_too_long", "heating_window"), waits)
+            for detector in build_detectors(
+                ("open_too_long", "heating_window"), waits, fixed_waits(options)
+            )
         }
         self.detectors = [fresh.get(d.id, d) for d in self.detectors]
         self._debouncer.async_schedule_call()
@@ -800,6 +852,7 @@ class NudoroRuntime:
         today = dt_util.now().date()
         return {
             "shadow_mode": self.shadow_mode,
+            "all_clear": self.all_clear,
             "recipients": [
                 {
                     "id": recipient.id,
@@ -860,6 +913,29 @@ class NudoroRuntime:
             finding.delivered_at = now
         if can_transition(finding.status, FindingStatus.DELIVERED):
             transition(finding, FindingStatus.DELIVERED, at=now)
+
+    async def _async_resolved(self, finding: Finding, now: datetime) -> None:
+        """A pushed finding cleared up by itself: say so, or just take it back.
+
+        Acknowledged findings were taken back already. In quiet hours the push
+        is simply removed, except for critical alarms: their all-clear always
+        comes.
+        """
+        if not finding.delivered_to or finding.acknowledged_at is not None:
+            return
+        quiet = self.rules.is_quiet(dt_util.as_local(now).time())
+        if not self.all_clear or (quiet and finding.severity is not Severity.CRITICAL):
+            await self.async_clear_notifications(finding)
+            return
+        by_id = {recipient.id: recipient for recipient in self.recipients}
+        for recipient_id in finding.delivered_to:
+            if (recipient := by_id.get(recipient_id)) is not None:
+                await self.channel.async_resolved(recipient, finding)
+
+    @property
+    def all_clear(self) -> bool:
+        """Return whether resolved pushes are replaced with an all-clear."""
+        return bool(self.entry.options.get(CONF_ALL_CLEAR, True))
 
     async def async_clear_notifications(self, finding: Finding) -> None:
         """Remove a finding's pushes from every phone it went to."""
@@ -923,6 +999,12 @@ class NudoroRuntime:
 
     async def _async_started(self, _hass: HomeAssistant) -> None:
         await self.async_evaluate()
+        if self._learns_openings:
+            self._unsubscribers.append(
+                async_call_later(
+                    self.hass, BASELINE_STARTUP_DELAY, self._async_open_habits
+                )
+            )
         if self.baseline_enabled:
             self._unsubscribers.append(
                 async_call_later(
@@ -931,6 +1013,18 @@ class NudoroRuntime:
                     self._async_baseline_profiles,
                 )
             )
+
+    @property
+    def _learns_openings(self) -> bool:
+        return any(detector.id == "open_too_long" for detector in self.detectors)
+
+    async def _async_open_habits(self, _now: datetime) -> None:
+        """Learn how long each window and door usually stays open."""
+        now = dt_util.utcnow()
+        snapshot = self._snapshot()
+        entity_ids = [entity.entity_id for entity, _ in openings(snapshot)]
+        await self.openings_history.async_refresh(entity_ids, now)
+        await self.async_evaluate()
 
     async def _async_baseline_profiles(self, _now: datetime) -> None:
         now = dt_util.utcnow()
@@ -967,7 +1061,15 @@ class NudoroRuntime:
         return old is None or new is None or old.state != new.state
 
     @callback
-    def _handle_state_changed(self, _event: Event[EventStateChangedData]) -> None:
+    def _handle_state_changed(self, event: Event[EventStateChangedData]) -> None:
+        new, old = event.data["new_state"], event.data["old_state"]
+        entity_id = event.data["entity_id"]
+        if entity_id.startswith(("binary_sensor.", "cover.")):
+            if new is None or new.state in _CLOSED:
+                self._opened_by.pop(entity_id, None)
+            elif new.state in _OPEN and (old is None or old.state not in _OPEN):
+                # Remember who opened it: later updates come from the device.
+                self._opened_by[entity_id] = OriginLookup(self.hass)(new)
         self._debouncer.async_schedule_call()
 
 

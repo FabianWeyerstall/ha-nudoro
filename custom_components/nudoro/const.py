@@ -11,6 +11,8 @@ DOMAIN: Final = "nudoro"
 PLATFORMS: Final = [Platform.BUTTON, Platform.EVENT, Platform.SENSOR, Platform.SWITCH]
 
 CONF_SHADOW_MODE: Final = "shadow_mode"
+# Replace a push with "all clear" when the finding resolves by itself.
+CONF_ALL_CLEAR: Final = "all_clear"
 CONF_DETECTORS: Final = "detectors"
 CONF_WEATHER_ENTITY: Final = "weather_entity"
 DEFAULT_SHADOW_MODE: Final = True
