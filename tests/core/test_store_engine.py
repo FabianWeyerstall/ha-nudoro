@@ -9,6 +9,7 @@ import pytest
 from custom_components.nudoro.core.detectors import DETECTOR_IDS, build_detectors
 from custom_components.nudoro.core.engine import Engine
 from custom_components.nudoro.core.models import (
+    Category,
     DeliveryTier,
     FeedbackKind,
     Finding,
@@ -325,3 +326,36 @@ def test_ratings_change_the_next_score() -> None:
         store.set_feedback(rated.uid, FeedbackKind.ANNOYING, NOW + timedelta(days=day))
     later = open_and_close(NOW + timedelta(days=3))
     assert later.score < first.score * 0.6
+
+
+def test_missing_data_does_not_close_findings() -> None:
+    """While an entity is unavailable, its finding stays open."""
+    store = FindingStore()
+    engine = Engine(store, shadow_mode=True)
+    detectors = build_detectors(["battery_low"])
+    low = entity("sensor.remote_battery", "5", device_class="battery", unit="%")
+    [finding] = engine.run(snapshot(low), detectors).new
+    gone = entity("sensor.remote_battery", "unavailable", device_class="battery")
+    assert engine.run(snapshot(gone), detectors).closed == []
+    assert finding.is_open
+    # Held detectors keep their findings too.
+    assert (
+        engine.run(snapshot(), detectors, hold=frozenset({"battery_low"})).closed == []
+    )
+    assert finding.is_open
+    assert engine.run(snapshot(), detectors).closed == [finding]
+
+
+def test_discards_are_not_shown_as_open() -> None:
+    store = FindingStore()
+    engine = Engine(store, shadow_mode=True)
+    finding = make_finding(
+        key="tiny",
+        urgency=0.0,
+        importance=0.0,
+        actionable=False,
+        category=Category.COMFORT,
+    )
+    engine.admit(finding, NOW)
+    assert finding.tier is DeliveryTier.DISCARD
+    assert visible_open_findings(store, NOW) == []

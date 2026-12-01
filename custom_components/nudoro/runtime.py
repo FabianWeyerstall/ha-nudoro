@@ -283,7 +283,14 @@ class NudoroRuntime:
             self.baseline.outdoor_days if self.baseline_enabled else None,
             self.extra_labels,
         )
-        result = self.engine.run(snapshot, self.detectors)
+        result = self.engine.run(
+            snapshot,
+            self.detectors,
+            # Until normal values are read, baseline findings stay as they are.
+            hold=frozenset({"baseline"})
+            if self.baseline.profiled_at is None
+            else frozenset(),
+        )
         self.last_run = now
         changed = result.changed
         if result.changed:

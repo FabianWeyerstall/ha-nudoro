@@ -461,6 +461,29 @@ const COVERAGE_ICONS = {
   daily_runs: "mdi:calendar-sync-outline",
 };
 
+function errorText(err) {
+  if (!err) {
+    return "";
+  }
+  if (typeof err === "string") {
+    return err;
+  }
+  if (typeof err.message === "string" && err.message) {
+    return err.message;
+  }
+  if (err.message && typeof err.message.message === "string") {
+    return err.message.message;
+  }
+  if (typeof err.code === "string") {
+    return err.code;
+  }
+  try {
+    return JSON.stringify(err);
+  } catch (_) {
+    return String(err);
+  }
+}
+
 function fill(text, values) {
   return String(text).replace(/\{(\w+)\}/g, (_, key) => (key in values ? values[key] : `{${key}}`));
 }
@@ -536,8 +559,16 @@ class NudoroPanel extends HTMLElement {
     try {
       this._data = await this._hass.callWS({ type: "nudoro/overview" });
       this._error = null;
+      this._failures = 0;
     } catch (err) {
-      this._error = err?.code === "not_loaded" ? this._t("notLoaded") : err?.message || String(err);
+      // Nudoro reloads after a change in the options; keep the last view and
+      // try again quietly a few times before showing an error.
+      this._failures = (this._failures || 0) + 1;
+      if (this._data && this._failures <= 3) {
+        setTimeout(() => this._load(), 2000);
+        return;
+      }
+      this._error = err?.code === "not_loaded" ? this._t("notLoaded") : errorText(err);
     }
     this._render();
   }
@@ -548,7 +579,7 @@ class NudoroPanel extends HTMLElement {
     try {
       await this._hass.callWS({ type, finding_id: findingId, ...extra });
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._error = errorText(err);
     } finally {
       this._busy.delete(findingId);
       await this._load();
@@ -564,7 +595,7 @@ class NudoroPanel extends HTMLElement {
         this._render();
       }, 8000);
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._error = errorText(err);
     }
     await this._load();
   }
@@ -573,7 +604,7 @@ class NudoroPanel extends HTMLElement {
     try {
       await this._hass.callWS({ type, ...payload });
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._error = errorText(err);
     }
     // The integration reloads; give it a moment before reading again.
     setTimeout(() => this._load(), 1500);
