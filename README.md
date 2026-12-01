@@ -48,7 +48,7 @@ mute them all. Nudoro sits between the data and your attention:
 
 | Area | Finding | How it knows |
 | --- | --- | --- |
-| Security | **Safety alarm**: water, smoke, gas, carbon monoxide or heat detector on. Always critical | Device class |
+| Security | **Safety alarm**: water, smoke, gas, carbon monoxide or heat detector on. Always critical | Device class; rain sensors of weather stations stay out |
 | Security | **Motion while away**: indoor motion while every person is away | Persons; outdoor and camera sensors stay out |
 | Security | **Nobody home** and a window, door or garage door is open | Persons and contacts |
 | Weather and building | **Window and rain**: a window is open and rain is due within the hour | Hourly forecast of your weather entity |
@@ -78,9 +78,19 @@ absolute deviation, so odd hours in the past barely move it. With that history
 there is no learning phase; new sensors are judged after a week.
 
 - Watched by default: power, energy, gas and water, except generation,
-  feed-in and storage (PV, inverters, batteries, grid, wallboxes); indoor
-  temperature, humidity and CO₂, except outdoor, weather and device-internal
-  sensors.
+  feed-in and storage (PV, inverters and their brands, batteries, grid,
+  wallboxes) and helper totals such as utility meters; room temperature,
+  humidity and CO₂. A thermometer counts as a room sensor when its device also
+  reports humidity or runs on a battery, so ovens, 3D printers and boilers
+  stay out, as do set points, outdoor, weather and device-internal sensors.
+- A value is only reported when it is **beyond anything seen** at that hour in
+  the last eight weeks, not merely rare. Devices used now and then (a lamp,
+  a printer) therefore stay quiet.
+- **One finding per device**: a heat pump with a power sensor and two meters
+  is reported once.
+- **Heating** (heat pumps, heating meters, and every meter that follows the
+  outdoor temperature) is judged by the weekly weather check only, not by
+  hours or nights: the start of the heating season is no anomaly.
 - For meters, the last week is compared with the same time of year in up to
   four earlier years.
 - Nudoro **suggests your outdoor thermometer** and checks for each meter
@@ -231,7 +241,7 @@ Daten und deiner Aufmerksamkeit:
 
 | Bereich | Befund | Woran es das erkennt |
 | --- | --- | --- |
-| Sicherheit | **Sicherheitsalarm**: Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an. Immer kritisch | Geräteklasse |
+| Sicherheit | **Sicherheitsalarm**: Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an. Immer kritisch | Geräteklasse; Regensensoren von Wetterstationen zählen nicht |
 | Sicherheit | **Bewegung bei Abwesenheit**: Bewegung im Haus, während alle weg sind | Personen; Außen- und Kamerasensoren zählen nicht |
 | Sicherheit | **Niemand zu Hause** und ein Fenster, eine Tür oder das Garagentor ist offen | Personen und Kontakte |
 | Wetter und Gebäude | **Fenster und Regen**: Fenster offen, Regen in der nächsten Stunde | Stündliche Vorhersage der Wetter-Entität |
@@ -262,9 +272,21 @@ Historie gibt es keine Lernphase; neue Sensoren werden nach einer Woche
 beurteilt.
 
 - Von selbst beobachtet: Leistung, Energie, Gas und Wasser, aber nicht
-  Erzeugung, Einspeisung und Speicher (PV, Wechselrichter, Batterien, Netz,
-  Wallbox); Raumtemperatur, Feuchte und CO₂, aber nicht Außen-, Wetter- und
+  Erzeugung, Einspeisung und Speicher (PV, Wechselrichter und ihre Marken,
+  Batterien, Netz, Wallbox) und Hilfssummen wie Verbrauchszähler-Helfer;
+  Raumtemperatur, Feuchte und CO₂. Ein Thermometer gilt als Raumsensor, wenn
+  sein Gerät auch Feuchte meldet oder mit Batterie läuft. So bleiben Backofen,
+  3D-Drucker und Boiler draußen, ebenso Sollwerte, Außen-, Wetter- und
   Chip-Temperaturen.
+- Gemeldet wird nur, was zu dieser Stunde in den letzten acht Wochen **noch nie
+  so vorkam**, nicht bloß selten. Geräte, die man ab und zu nutzt (Lampe,
+  Drucker), bleiben deshalb ruhig.
+- **Ein Befund pro Gerät**: Eine Wärmepumpe mit Leistungssensor und zwei
+  Zählern wird nur einmal gemeldet.
+- **Heizung** (Wärmepumpen, Heizungszähler und alle Zähler, die der
+  Außentemperatur folgen) wird nur im wöchentlichen Wettervergleich beurteilt,
+  nicht nach Stunden oder Nächten: Der Beginn der Heizsaison ist keine
+  Auffälligkeit.
 - Bei Zählern wird die letzte Woche mit derselben Jahreszeit aus bis zu vier
   Vorjahren verglichen.
 - Nudoro **schlägt dein Außenthermometer vor** und prüft je Zähler, ob sein

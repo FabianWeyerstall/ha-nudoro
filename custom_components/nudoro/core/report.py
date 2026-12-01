@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from .models import FeedbackKind, Finding, FindingStatus
+from .models import DeliveryTier, FeedbackKind, Finding, FindingStatus
 from .scoring import explain_score
 from .store import FindingStore
 
@@ -56,14 +56,16 @@ def finding_details(finding: Finding) -> dict[str, Any]:
 def visible_open_findings(store: FindingStore, now: datetime) -> list[Finding]:
     """Open findings worth showing, most important first.
 
-    Silent discards and findings a person put aside (acknowledged, or
-    snoozed until later) are left out. Shadow findings count, because shadow
-    mode exists to show what Nudoro would have reported.
+    Discards (too unimportant even for the panel) and findings a person put
+    aside (acknowledged, or snoozed until later) are left out. Shadow
+    findings count, because shadow mode exists to show what Nudoro would
+    have reported.
     """
     visible = [
         finding
         for finding in store.open_findings()
         if (finding.shadow or finding.status is not FindingStatus.DISCARDED)
+        and finding.tier is not DeliveryTier.DISCARD
         and not finding.is_hidden(now)
     ]
     return sorted(visible, key=lambda f: f.score or 0.0, reverse=True)

@@ -93,3 +93,18 @@ class TestMotionAway:
             since=timedelta(minutes=30),
         )
         assert detector.evaluate(snapshot(old, away), frozenset({key})) == []
+
+
+def test_rain_sensor_is_no_leak() -> None:
+    """A weather station's rain sensor uses the moisture class too."""
+    for rain in (
+        entity(
+            "binary_sensor.wetterstation_regnerisch",
+            "on",
+            device_class="moisture",
+            name="Wetterstation regnerisch",
+        ),
+        entity("binary_sensor.x", "on", device_class="moisture", area="Garten"),
+        entity("binary_sensor.rain_sensor", "on", device_class="moisture"),
+    ):
+        assert SafetyAlarmDetector().evaluate(snapshot(rain), frozenset()) == []
