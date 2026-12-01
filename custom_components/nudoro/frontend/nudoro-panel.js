@@ -814,6 +814,48 @@ class NudoroPanel extends HTMLElement {
     await this._load();
   }
 
+  async _act(type, findingId, extra = {}) {
+    this._busy.add(findingId);
+    this._render();
+    try {
+      await this._hass.callWS({ type, finding_id: findingId, ...extra });
+    } catch (err) {
+      this._error = errorText(err);
+    } finally {
+      this._busy.delete(findingId);
+      await this._load();
+    }
+  }
+
+  async _sendDigest() {
+    try {
+      const result = await this._hass.callWS({ type: "nudoro/send_digest" });
+      const results = result.results || [];
+      this._notice = results.length
+        ? `${this._t("digestSentTo")} ${results.map((r) => `${r.name} ${r.ok ? "✓" : "✗"}`).join(", ")}${
+            results.some((r) => !r.ok) ? ` · ${this._t("digestFailed")}` : ""
+          }`
+        : this._t("noRecipients");
+      setTimeout(() => {
+        this._notice = null;
+        this._render();
+      }, 8000);
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    await this._load();
+  }
+
+  async _setOption(type, payload) {
+    try {
+      await this._hass.callWS({ type, ...payload });
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    // The integration reloads; give it a moment before reading again.
+    setTimeout(() => this._load(), 1500);
+  }
+
   _onChange(event) {
     const target = event.target.closest("[data-change]");
     if (target?.dataset.change === "group-add" && target.value) {
