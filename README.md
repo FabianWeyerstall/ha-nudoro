@@ -161,15 +161,18 @@ Two examples:
    repository of type *Integration*, install **Nudoro** and restart.
 2. **Settings → Devices & services → Add integration → Nudoro.** Pick the
    weather entity Nudoro suggests (optional). Nudoro starts in shadow mode.
-3. Open **Nudoro** in the sidebar. Under *Detectors*, look at *Watched
+3. Open **Nudoro** in the sidebar. Under *Settings*, look at *Watched
    automatically*: **confirm the suggested outdoor thermometer** or pick
    another one. Rate what shadow mode records for a few days.
-4. In the panel under *Detectors → Delivery* choose **Add recipient** (or on
-   the integration page): a phone with the Companion App (with buttons), a
-   notify entity (Telegram, a display) or another notify service, optionally
+4. In the panel under **Settings → Notifications** choose **Add recipient**
+   (or on the integration page). If nobody is set up yet, the note at the top
+   of the panel leads straight there. Choose a phone with the Companion App
+   (with buttons), a notify entity (Telegram, a display) or another notify service, optionally
    the person, and *Admin* or the categories this person should get.
    Recipients can be edited and removed there too.
-5. Switch off **Shadow mode** (switch on the Nudoro device, or in the options).
+5. Switch on **Send real notifications** in the same card. This switches
+   shadow mode off (also possible with the switch on the Nudoro device or in
+   the options).
 
 Everything else is in the integration's **options**, in two sections:
 
@@ -178,13 +181,17 @@ Everything else is in the integration's **options**, in two sections:
   and freezers Nudoro did not recognise by name, extra sensors for normal
   values, and devices to ignore. Every list takes several devices; a new field
   appears after each pick. Easier: the **Special devices** card in the panel
-  under *Detectors* shows the lists as chips, suggests likely candidates
+  under *Settings* shows the lists as chips, suggests likely candidates
   (pumps first) and names what Nudoro already found by itself. A device can
   also be ignored straight from a finding in the panel.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
 `nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) still work for those
 who prefer them, but nobody needs them.
+
+**Updates:** every release says at the top whether Home Assistant needs a
+restart. If only the panel changed, reloading the browser is enough (in the
+Companion App: pull down on the panel, or close and reopen the app).
 
 ## What you get in Home Assistant
 
@@ -415,16 +422,18 @@ Zwei Beispiele:
 2. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Nudoro.** Die
    vorgeschlagene Wetter-Entität übernehmen (optional). Nudoro startet im
    Schattenmodus.
-3. **Nudoro** in der Seitenleiste öffnen. Unter *Detektoren* bei *Automatisch
+3. **Nudoro** in der Seitenleiste öffnen. Unter *Einstellungen* bei *Automatisch
    beobachtet* das **vorgeschlagene Außenthermometer bestätigen** oder ein
    anderes wählen. Ein paar Tage bewerten, was der Schattenmodus protokolliert.
-4. Im Panel unter *Detektoren → Zustellung* **Empfänger hinzufügen** (oder auf
-   der Seite der Integration): ein Handy mit Companion App (mit Knöpfen), eine
+4. Im Panel unter **Einstellungen → Benachrichtigungen** **Empfänger
+   hinzufügen** (oder auf der Seite der Integration). Ist noch niemand
+   eingerichtet, führt der Hinweis oben im Panel direkt dorthin. Wähle ein Handy mit Companion App (mit Knöpfen), eine
    Benachrichtigungs-Entität (Telegram, ein Display) oder einen anderen
    notify-Dienst, optional die Person, und *Admin* oder die Kategorien für
    diese Person. Dort lassen sich Empfänger auch bearbeiten und entfernen.
-5. **Schattenmodus** ausschalten (Schalter am Nudoro-Gerät oder in den
-   Optionen).
+5. In derselben Karte **Echte Benachrichtigungen senden** einschalten. Das
+   schaltet den Schattenmodus aus (geht auch mit dem Schalter am Nudoro-Gerät
+   oder in den Optionen).
 
 Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
 
@@ -433,7 +442,7 @@ Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
   „fertig“-Meldung, Kühl- und Gefriergeräte, deren Namen Nudoro nicht erkennt,
   weitere Sensoren für Normalwerte und Geräte, die Nudoro ignorieren soll. Jede
   Liste nimmt mehrere Geräte; nach jeder Auswahl erscheint ein neues Feld.
-  Bequemer: Die Karte **Besondere Geräte** im Panel unter *Detektoren* zeigt die
+  Bequemer: Die Karte **Besondere Geräte** im Panel unter *Einstellungen* zeigt die
   Listen als Chips, schlägt passende Kandidaten vor (Pumpen zuerst) und nennt,
   was Nudoro schon selbst erkannt hat. Ein Gerät lässt sich auch direkt an
   einem Befund im Panel ignorieren.
@@ -441,6 +450,11 @@ Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
 `nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) funktionieren weiter,
 gebraucht werden sie nicht.
+
+**Updates:** Jedes Release sagt ganz oben, ob Home Assistant neu starten muss.
+Hat sich nur das Panel geändert, reicht es, den Browser neu zu laden (in der
+Companion App: im Panel nach unten ziehen oder die App schließen und wieder
+öffnen).
 
 ### Was du in Home Assistant bekommst
 
