@@ -23,20 +23,50 @@
         "data": {
           "shadow_mode": "Schattenmodus",
           "detectors": "Detektoren",
-          "weather_entity": "Wetter-Entität",
-          "digest_time": "Tagesbrief um",
-          "quiet_start": "Ruhezeit ab",
-          "quiet_end": "Ruhezeit bis",
-          "daily_budget": "Unterbrechungen pro Person und Tag"
+          "weather_entity": "Wetter-Entität"
         },
         "data_description": {
           "shadow_mode": "Befunde nur protokollieren. Solange das an ist, wird niemand benachrichtigt.",
           "detectors": "Worauf Nudoro achtet. Wer einen Detektor abschaltet, schließt dessen offene Befunde.",
-          "weather_entity": "Damit warnt Nudoro vor offenen Fenstern, bevor Regen kommt. Braucht eine stündliche Vorhersage.",
-          "digest_time": "Wann der Tagesbrief mit allem kommt, was warten konnte.",
-          "quiet_start": "Ab dann keine Pushes mehr, außer kritischen. Gleiche Zeit für Beginn und Ende heißt: keine Ruhezeit.",
-          "quiet_end": "Zurückgehaltene Befunde, die noch offen sind, gehen dann raus.",
-          "daily_budget": "Pushes darüber hinaus wandern in den Tagesbrief. Kritische Befunde kommen immer durch."
+          "weather_entity": "Damit warnt Nudoro vor offenen Fenstern, bevor Regen kommt. Braucht eine stündliche Vorhersage."
+        },
+        "sections": {
+          "delivery": {
+            "name": "Zustellung",
+            "description": "Wann Pushes kommen dürfen und wann der Tagesbrief kommt.",
+            "data": {
+              "digest_time": "Tagesbrief um",
+              "quiet_start": "Ruhezeit ab",
+              "quiet_end": "Ruhezeit bis",
+              "daily_budget": "Unterbrechungen pro Person und Tag"
+            },
+            "data_description": {
+              "digest_time": "Wann der Tagesbrief mit allem kommt, was warten konnte.",
+              "quiet_start": "Ab dann keine Pushes mehr, außer kritischen. Gleiche Zeit für Beginn und Ende heißt: keine Ruhezeit.",
+              "quiet_end": "Zurückgehaltene Befunde, die noch offen sind, gehen dann raus.",
+              "daily_budget": "Pushes darüber hinaus wandern in den Tagesbrief. Kritische Befunde kommen immer durch."
+            }
+          },
+          "devices": {
+            "name": "Geräte",
+            "description": "Das meiste findet Nudoro selbst. Hier bestätigst oder korrigierst du, was es besonders behandeln soll – ohne YAML und ohne Labels.",
+            "data": {
+              "outdoor_entity": "Außenthermometer",
+              "daily_run_entities": "Muss täglich laufen",
+              "appliance_entities": "Geräte mit „fertig“-Meldung",
+              "cooling_entities": "Kühl- und Gefriergeräte",
+              "baseline_entities": "Normalwerte auch beobachten für",
+              "ignored_entities": "Nie beachten"
+            },
+            "data_description": {
+              "outdoor_entity": "Vorausgefüllt mit Nudoros Vorschlag. Speichern bestätigt ihn. Damit werden Verbräuche wetterbereinigt geprüft.",
+              "daily_run_entities": "Zum Beispiel die Poolpumpe: ein Befund, wenn sie 26 h aus war.",
+              "appliance_entities": "Leistungssensoren von Waschmaschine, Trockner oder Spülmaschine, deren Namen Nudoro nicht erkennt.",
+              "cooling_entities": "Leistungssensoren von Kühlschrank oder Gefriertruhe, deren Namen Nudoro nicht erkennt.",
+              "baseline_entities": "Jeder andere Sensor mit Statistik, zum Beispiel das Thermometer der Gefriertruhe.",
+              "ignored_entities": "Geräte, die Nudoro in Ruhe lassen soll. Du kannst ein Gerät auch direkt an einem Befund im Panel ignorieren."
+            }
+          }
         }
       }
     }
@@ -100,10 +130,15 @@
         "nobody_home_open": "Niemand zu Hause und etwas offen",
         "battery_low": "Batterie schwach",
         "unavailable": "Gerät meldet sich seit Stunden nicht",
-        "baseline": "Abweichung vom Normalwert (Verbrauch und markierte Sensoren)",
+        "baseline": "Abweichung vom Normalwert (Verbrauch und Raumklima)",
         "appliance_done": "Gerät fertig (Waschmaschine, Trockner, Spülmaschine)",
         "expected_run_missing": "Täglicher Lauf blieb aus (Label nudoro_daily_run)",
-        "stale": "Sensor hängt (Batterie-Temperatur- oder Feuchtesensor sendet 12 h nichts)"
+        "stale": "Sensor hängt (Batterie-Temperatur- oder Feuchtesensor sendet 12 h nichts)",
+        "heating_window": "Heizen bei offenem Fenster (gleicher Bereich)",
+        "heating_ineffective": "Heizung läuft, Raum wird nicht warm",
+        "safety_alarm": "Sicherheitsalarm (Wasser, Rauch, Gas, CO, Hitze)",
+        "motion_away": "Bewegung, obwohl niemand zu Hause ist",
+        "cooling_continuous": "Kühl- oder Gefriergerät kühlt ohne Pause"
       }
     },
     "categories": {

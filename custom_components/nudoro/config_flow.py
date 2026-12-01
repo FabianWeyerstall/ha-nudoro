@@ -13,6 +13,7 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
@@ -30,11 +31,17 @@ import voluptuous as vol
 
 from .const import (
     CONF_ADMIN,
+    CONF_APPLIANCE_ENTITIES,
+    CONF_BASELINE_ENTITIES,
     CONF_CATEGORIES,
+    CONF_COOLING_ENTITIES,
     CONF_DAILY_BUDGET,
+    CONF_DAILY_RUN_ENTITIES,
     CONF_DETECTORS,
     CONF_DIGEST_TIME,
+    CONF_IGNORED_ENTITIES,
     CONF_NOTIFY_SERVICE,
+    CONF_OUTDOOR_ENTITY,
     CONF_PERSON,
     CONF_QUIET_END,
     CONF_QUIET_START,
@@ -42,6 +49,8 @@ from .const import (
     CONF_WEATHER_ENTITY,
     DEFAULT_SHADOW_MODE,
     DOMAIN,
+    SECTION_DELIVERY,
+    SECTION_DEVICES,
     SUBENTRY_RECIPIENT,
 )
 from .core.delivery import (
@@ -59,6 +68,21 @@ WEATHER_SELECTOR = EntitySelector(EntitySelectorConfig(domain="weather"))
 
 USER_SCHEMA = vol.Schema({vol.Optional(CONF_WEATHER_ENTITY): WEATHER_SELECTOR})
 
+DELIVERY_KEYS = (CONF_DIGEST_TIME, CONF_QUIET_START, CONF_QUIET_END, CONF_DAILY_BUDGET)
+DEVICE_KEYS = (
+    CONF_OUTDOOR_ENTITY,
+    CONF_DAILY_RUN_ENTITIES,
+    CONF_APPLIANCE_ENTITIES,
+    CONF_COOLING_ENTITIES,
+    CONF_BASELINE_ENTITIES,
+    CONF_IGNORED_ENTITIES,
+)
+
+
+def _entities(**config: Any) -> EntitySelector:
+    return EntitySelector(EntitySelectorConfig(multiple=True, **config))
+
+
 OPTIONS_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_SHADOW_MODE): bool,
@@ -71,11 +95,49 @@ OPTIONS_SCHEMA = vol.Schema(
             )
         ),
         vol.Optional(CONF_WEATHER_ENTITY): WEATHER_SELECTOR,
-        vol.Required(CONF_DIGEST_TIME): TimeSelector(),
-        vol.Required(CONF_QUIET_START): TimeSelector(),
-        vol.Required(CONF_QUIET_END): TimeSelector(),
-        vol.Required(CONF_DAILY_BUDGET): NumberSelector(
-            NumberSelectorConfig(min=0, max=30, step=1, mode=NumberSelectorMode.BOX)
+        vol.Required(SECTION_DELIVERY): section(
+            vol.Schema(
+                {
+                    vol.Required(CONF_DIGEST_TIME): TimeSelector(),
+                    vol.Required(CONF_QUIET_START): TimeSelector(),
+                    vol.Required(CONF_QUIET_END): TimeSelector(),
+                    vol.Required(CONF_DAILY_BUDGET): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0, max=30, step=1, mode=NumberSelectorMode.BOX
+                        )
+                    ),
+                }
+            ),
+            {"collapsed": True},
+        ),
+        vol.Required(SECTION_DEVICES): section(
+            vol.Schema(
+                {
+                    vol.Optional(CONF_OUTDOOR_ENTITY): EntitySelector(
+                        EntitySelectorConfig(
+                            domain="sensor", device_class="temperature"
+                        )
+                    ),
+                    vol.Optional(CONF_DAILY_RUN_ENTITIES): _entities(
+                        domain=[
+                            "switch",
+                            "input_boolean",
+                            "fan",
+                            "sensor",
+                            "binary_sensor",
+                        ]
+                    ),
+                    vol.Optional(CONF_APPLIANCE_ENTITIES): _entities(
+                        domain="sensor", device_class="power"
+                    ),
+                    vol.Optional(CONF_COOLING_ENTITIES): _entities(
+                        domain="sensor", device_class="power"
+                    ),
+                    vol.Optional(CONF_BASELINE_ENTITIES): _entities(domain="sensor"),
+                    vol.Optional(CONF_IGNORED_ENTITIES): _entities(),
+                }
+            ),
+            {"collapsed": False},
         ),
     }
 )
@@ -95,7 +157,7 @@ class NudoroConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
     # Each minor version switches on the detectors it added (see __init__).
-    MINOR_VERSION = 3
+    MINOR_VERSION = 5
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -136,15 +198,56 @@ class NudoroOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show and save the options."""
+        """Show and save the options. Sections are stored flat."""
         if user_input is not None:
-            user_input[CONF_DAILY_BUDGET] = int(user_input[CONF_DAILY_BUDGET])
-            return self.async_create_entry(data=user_input)
+            options = {
+                key: value
+                for key, value in user_input.items()
+                if key not in (SECTION_DELIVERY, SECTION_DEVICES)
+            }
+            options.update(user_input.get(SECTION_DELIVERY, {}))
+            options.update(
+                {
+                    key: value
+                    for key, value in user_input.get(SECTION_DEVICES, {}).items()
+                    if value
+                }
+            )
+            options[CONF_DAILY_BUDGET] = int(options[CONF_DAILY_BUDGET])
+            return self.async_create_entry(data=options)
         current = {**OPTION_DEFAULTS, **self.config_entry.options}
+        if not current.get(CONF_OUTDOOR_ENTITY) and (
+            suggestion := suggested_outdoor_entity(self.hass)
+        ):
+            # Nudoro proposes the outdoor thermometer it found; saving confirms it.
+            current[CONF_OUTDOOR_ENTITY] = suggestion
+        suggested = {
+            key: value
+            for key, value in current.items()
+            if key not in DELIVERY_KEYS and key not in DEVICE_KEYS
+        }
+        suggested[SECTION_DELIVERY] = {key: current[key] for key in DELIVERY_KEYS}
+        suggested[SECTION_DEVICES] = {
+            key: current[key] for key in DEVICE_KEYS if key in current
+        }
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(OPTIONS_SCHEMA, current),
+            data_schema=self.add_suggested_values_to_schema(OPTIONS_SCHEMA, suggested),
         )
+
+
+def suggested_outdoor_entity(hass: HomeAssistant) -> str | None:
+    """Return the outdoor thermometer Nudoro would pick, if any."""
+    from .runtime import NudoroRuntime
+
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        runtime: NudoroRuntime = entry.runtime_data
+        if runtime.baseline.outdoor_entity:
+            return runtime.baseline.outdoor_entity
+        candidates = runtime.outdoor_candidates()
+        if candidates and candidates[0]["suggested"]:
+            return candidates[0]["entity_id"]
+    return None
 
 
 def notify_services(hass: HomeAssistant) -> list[str]:

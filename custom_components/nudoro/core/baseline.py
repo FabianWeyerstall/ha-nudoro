@@ -20,7 +20,7 @@ from enum import StrEnum
 from itertools import pairwise
 import re
 from statistics import median
-from typing import Final
+from typing import Any, Final
 
 from .snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot
 
@@ -45,8 +45,73 @@ _RELATIVE_FLOOR: Final = 0.10
 
 # Users put this label on any sensor with statistics to watch its normal values.
 BASELINE_LABEL: Final = "nudoro_baseline"
+# Users put this label on the outdoor thermometer if Nudoro does not find it.
+OUTDOOR_LABEL: Final = "nudoro_outdoor"
 # Sensors watched without a label: consumption of power, energy, gas, water.
 BASELINE_DEVICE_CLASSES: Final = frozenset({"power", "energy", "gas", "water"})
+# Indoor climate is watched without a label too. Outdoor sensors follow the
+# weather and stay out.
+CLIMATE_DEVICE_CLASSES: Final = frozenset({"temperature", "humidity", "carbon_dioxide"})
+# Words that put a sensor outside the living space.
+_OUTSIDE_PARTS: Final = (
+    "aussen",
+    "außen",
+    "outdoor",
+    "outside",
+    "draussen",
+    "draußen",
+    "garten",
+    "garden",
+    "terrasse",
+    "terrace",
+    "balkon",
+    "balcony",
+    "wetter",
+    "weather",
+    "dach",
+    "roof",
+    "carport",
+    "einfahrt",
+    "driveway",
+    "garage",
+    "pool",
+)
+# Words for readings that are not room climate.
+_NOT_ROOM_PARTS: Final = (
+    "boden",
+    "soil",
+    "taupunkt",
+    "dew",
+    "gefühlt",
+    "feels",
+    "cpu",
+    "chip",
+    "processor",
+    "prozessor",
+    "intern",
+)
+# Integrations that only bring weather data.
+_WEATHER_PLATFORMS: Final = frozenset(
+    {
+        "accuweather",
+        "brightsky",
+        "buienradar",
+        "dwd_weather_warnings",
+        "met",
+        "met_eireann",
+        "metoffice",
+        "open_meteo",
+        "openweathermap",
+        "pirateweather",
+        "smhi",
+        "tomorrowio",
+        "weatherflow",
+        "weatherflow_cloud",
+        "weatherkit",
+        "deutscher_wetterdienst",
+        "dwd",
+    }
+)
 
 # Generation, feed-in and storage follow the weather and the battery, not the
 # household. Their swings are normal and stay out unless labelled.
@@ -95,6 +160,7 @@ _MATERIAL: Final[Mapping[str, float]] = {
     "ft³": 0.7,
     "gal": 5.0,
     "CCF": 0.007,
+    "ppm": 300.0,
 }
 _DAILY_MATERIAL_FACTOR: Final = 4.0
 
@@ -165,6 +231,10 @@ class BaselineReading:
     profile: Profile
     # Completed hours, oldest first, covering at least yesterday and today.
     recent: tuple[HourValue, ...] = ()
+    # Daily values (local days) over several years, for meters.
+    days: Mapping[date, float] = field(default_factory=dict, hash=False)
+    # Set when the meter's daily use clearly follows the outdoor temperature.
+    weather_model: Any = None
 
 
 @dataclass(frozen=True)
@@ -405,9 +475,11 @@ def baseline_aggregation(
 ) -> Aggregation | None:
     """Return how to watch an entity's normal values, or None to leave it out.
 
-    Consumption sensors (power, energy, gas, water) are watched by default,
-    except generation, feed-in and storage. Any other sensor with statistics
-    is watched when it carries the ``nudoro_baseline`` label.
+    Watched by default: consumption (power, energy, gas, water) except
+    generation, feed-in and storage, and indoor climate (temperature,
+    humidity, CO2) except outdoor, weather and device-internal sensors. Any
+    other sensor with statistics is watched when it carries the
+    ``nudoro_baseline`` label.
     """
     if entity.domain != "sensor" or IGNORE_LABEL in entity.labels:
         return None
@@ -419,11 +491,90 @@ def baseline_aggregation(
         return None
     if BASELINE_LABEL in entity.labels:
         return aggregation
+    if entity.entity_category is not None:
+        return None
+    if entity.device_class in CLIMATE_DEVICE_CLASSES:
+        if aggregation is not Aggregation.MEAN or is_outdoor(entity):
+            return None
+        return aggregation
     if entity.device_class not in BASELINE_DEVICE_CLASSES:
         return None
     if _is_generation_or_storage(entity, snapshot):
         return None
     return aggregation
+
+
+_OUTDOOR_THERMOMETER_PARTS: Final = (
+    "aussen",
+    "außen",
+    "outdoor",
+    "outside",
+    "draussen",
+    "draußen",
+    "wetterstation",
+    "weather_station",
+    "weather station",
+)
+_NOT_AIR_PARTS: Final = (
+    "pool",
+    "boden",
+    "soil",
+    "taupunkt",
+    "dew",
+    "gefühlt",
+    "feels",
+    "cpu",
+    "chip",
+    "intern",
+    "wasser",
+    "water",
+    "min",
+    "max",
+)
+
+
+def is_outdoor_thermometer(entity: EntitySnapshot) -> bool:
+    """Return whether a sensor measures the outdoor air temperature."""
+    if entity.domain != "sensor" or entity.device_class != "temperature":
+        return False
+    if entity.state_class != "measurement" or IGNORE_LABEL in entity.labels:
+        return False
+    if OUTDOOR_LABEL in entity.labels:
+        return True
+    text = " ".join(
+        part
+        for part in (entity.entity_id, entity.name, entity.device_name or "")
+        if part
+    ).lower()
+    return any(part in text for part in _OUTDOOR_THERMOMETER_PARTS) and not any(
+        part in text for part in _NOT_AIR_PARTS
+    )
+
+
+def _text(entity: EntitySnapshot) -> str:
+    return " ".join(
+        part
+        for part in (
+            entity.entity_id,
+            entity.name,
+            entity.device_name or "",
+            entity.area or "",
+        )
+        if part
+    ).lower()
+
+
+def is_outside(entity: EntitySnapshot) -> bool:
+    """Return whether a sensor sits outside the living space (name or area)."""
+    return any(part in _text(entity) for part in _OUTSIDE_PARTS)
+
+
+def is_outdoor(entity: EntitySnapshot) -> bool:
+    """Return whether a sensor measures outdoors, the weather or a device."""
+    if entity.platform in _WEATHER_PLATFORMS:
+        return True
+    text = _text(entity)
+    return any(part in text for part in (*_OUTSIDE_PARTS, *_NOT_ROOM_PARTS))
 
 
 def _is_generation_or_storage(entity: EntitySnapshot, snapshot: HouseSnapshot) -> bool:

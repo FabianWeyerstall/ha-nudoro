@@ -9,8 +9,14 @@ from typing import Final
 from .base import Detector
 from .baseline import BaselineDetector
 from .device_health import BatteryLowDetector, StaleDetector, UnavailableDetector
-from .household import ApplianceDoneDetector, ExpectedRunMissingDetector
+from .heating import HeatingIneffectiveDetector, HeatingWindowDetector
+from .household import (
+    ApplianceDoneDetector,
+    CoolingContinuousDetector,
+    ExpectedRunMissingDetector,
+)
 from .openings import NobodyHomeOpenDetector, OpenTooLongDetector, WindowRainDetector
+from .security import MotionWhileAwayDetector, SafetyAlarmDetector
 
 _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
     {
@@ -23,6 +29,11 @@ _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
         "appliance_done": ApplianceDoneDetector,
         "expected_run_missing": ExpectedRunMissingDetector,
         "stale": StaleDetector,
+        "heating_window": HeatingWindowDetector,
+        "heating_ineffective": HeatingIneffectiveDetector,
+        "safety_alarm": SafetyAlarmDetector,
+        "motion_away": MotionWhileAwayDetector,
+        "cooling_continuous": CoolingContinuousDetector,
     }
 )
 

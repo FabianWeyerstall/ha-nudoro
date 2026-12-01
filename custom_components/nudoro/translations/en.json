@@ -23,20 +23,50 @@
         "data": {
           "shadow_mode": "Shadow mode",
           "detectors": "Detectors",
-          "weather_entity": "Weather entity",
-          "digest_time": "Daily brief at",
-          "quiet_start": "Quiet hours from",
-          "quiet_end": "Quiet hours until",
-          "daily_budget": "Interruptions per person and day"
+          "weather_entity": "Weather entity"
         },
         "data_description": {
           "shadow_mode": "Only record findings. While this is on, nobody is notified.",
           "detectors": "What Nudoro watches. Switching a detector off closes its open findings.",
-          "weather_entity": "Lets Nudoro warn about open windows before rain arrives. Needs an hourly forecast.",
-          "digest_time": "When the daily brief with everything that could wait goes out.",
-          "quiet_start": "No pushes from this time on, except critical ones. The same time for start and end means no quiet hours.",
-          "quiet_end": "Held-back findings that are still open go out at this time.",
-          "daily_budget": "Pushes beyond this number go into the daily brief. Critical findings always come through."
+          "weather_entity": "Lets Nudoro warn about open windows before rain arrives. Needs an hourly forecast."
+        },
+        "sections": {
+          "delivery": {
+            "name": "Delivery",
+            "description": "When pushes may come and when the daily brief goes out.",
+            "data": {
+              "digest_time": "Daily brief at",
+              "quiet_start": "Quiet hours from",
+              "quiet_end": "Quiet hours until",
+              "daily_budget": "Interruptions per person and day"
+            },
+            "data_description": {
+              "digest_time": "When the daily brief with everything that could wait goes out.",
+              "quiet_start": "No pushes from this time on, except critical ones. The same time for start and end means no quiet hours.",
+              "quiet_end": "Held-back findings that are still open go out at this time.",
+              "daily_budget": "Pushes beyond this number go into the daily brief. Critical findings always come through."
+            }
+          },
+          "devices": {
+            "name": "Devices",
+            "description": "Nudoro finds most things by itself. Here you confirm or correct what it should treat specially. Nothing here needs YAML or labels.",
+            "data": {
+              "outdoor_entity": "Outdoor thermometer",
+              "daily_run_entities": "Must run every day",
+              "appliance_entities": "Appliances that report \"done\"",
+              "cooling_entities": "Fridges and freezers",
+              "baseline_entities": "Also watch normal values of",
+              "ignored_entities": "Never look at"
+            },
+            "data_description": {
+              "outdoor_entity": "Pre-filled with Nudoro's suggestion. Saving confirms it. Used to check consumption against the weather.",
+              "daily_run_entities": "For example the pool pump: a finding if it stayed off for 26 h.",
+              "appliance_entities": "Power sensors of washing machines, dryers or dishwashers whose names Nudoro does not recognise.",
+              "cooling_entities": "Power sensors of fridges or freezers whose names Nudoro does not recognise.",
+              "baseline_entities": "Any other sensor with statistics, for example a freezer thermometer.",
+              "ignored_entities": "Devices Nudoro should leave alone. You can also ignore a device right from a finding in the panel."
+            }
+          }
         }
       }
     }
@@ -100,10 +130,15 @@
         "nobody_home_open": "Nobody home and something open",
         "battery_low": "Battery low",
         "unavailable": "Device silent for hours",
-        "baseline": "Far from normal values (consumption and labelled sensors)",
+        "baseline": "Far from normal (consumption and indoor climate)",
         "appliance_done": "Appliance done (washing machine, dryer, dishwasher)",
         "expected_run_missing": "Daily run missing (label nudoro_daily_run)",
-        "stale": "Sensor stuck (battery temperature or humidity sensor sends nothing for 12 h)"
+        "stale": "Sensor stuck (battery temperature or humidity sensor sends nothing for 12 h)",
+        "heating_window": "Heating with the window open (same area)",
+        "heating_ineffective": "Heating runs, room does not warm up",
+        "safety_alarm": "Safety alarm (water, smoke, gas, CO, heat)",
+        "motion_away": "Motion while nobody is home",
+        "cooling_continuous": "Fridge or freezer cooling non-stop"
       }
     },
     "categories": {

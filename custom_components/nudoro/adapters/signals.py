@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import logging
 from typing import Any, Final
 
@@ -33,7 +33,13 @@ WATCHED_DOMAINS: Final = (
     "switch",
     "input_boolean",
     "fan",
+    "climate",
 )
+
+# Attributes copied into the snapshot, per domain.
+_EXTRA_ATTRIBUTES: Final = {
+    "climate": ("hvac_action", "current_temperature", "temperature"),
+}
 # In these domains only entities with a device class are useful.
 _NEEDS_DEVICE_CLASS: Final = frozenset({"binary_sensor", "sensor", "cover"})
 
@@ -43,6 +49,8 @@ def build_snapshot(
     now: datetime,
     rain_in: timedelta | None,
     baselines: Mapping[str, BaselineReading] | None = None,
+    outdoor_days: Mapping[date, float] | None = None,
+    extra_labels: Mapping[str, frozenset[str]] | None = None,
 ) -> HouseSnapshot:
     """Build the core's snapshot from the state machine and registries."""
     entity_registry = er.async_get(hass)
@@ -52,19 +60,23 @@ def build_snapshot(
     for state in hass.states.async_all(WATCHED_DOMAINS):
         device_class = state.attributes.get(ATTR_DEVICE_CLASS)
         entry = entity_registry.async_get(state.entity_id)
+        chosen = (extra_labels or {}).get(state.entity_id, frozenset())
         if (
             state.domain in _NEEDS_DEVICE_CLASS
             and device_class is None
+            and BASELINE_LABEL not in chosen
             and (entry is None or BASELINE_LABEL not in entry.labels)
         ):
             continue
-        labels: set[str] = set()
+        labels: set[str] = set(chosen)
         area_id: str | None = None
         device_id: str | None = None
         device_name: str | None = None
         platform: str | None = None
+        entity_category: str | None = None
         if entry is not None:
             labels |= entry.labels
+            entity_category = entry.entity_category
             area_id = entry.area_id
             device_id = entry.device_id
             platform = entry.platform
@@ -90,6 +102,14 @@ def build_snapshot(
                 unit=state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
                 state_class=state.attributes.get("state_class"),
                 last_reported=state.last_reported,
+                entity_category=None
+                if entity_category is None
+                else str(entity_category),
+                extra={
+                    key: state.attributes[key]
+                    for key in _EXTRA_ATTRIBUTES.get(state.domain, ())
+                    if key in state.attributes
+                },
             )
         )
     return HouseSnapshot(
@@ -98,6 +118,7 @@ def build_snapshot(
         rain_expected_in=rain_in,
         baselines=baselines or {},
         timezone=dt_util.get_default_time_zone(),
+        outdoor_days=outdoor_days or {},
     )
 
 

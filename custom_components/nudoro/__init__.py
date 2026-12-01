@@ -32,6 +32,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 NEW_DETECTORS = {
     2: ("baseline", "appliance_done", "expected_run_missing"),
     3: ("stale",),
+    4: ("heating_window", "heating_ineffective"),
+    5: ("safety_alarm", "motion_away", "cooling_continuous"),
 }
 
 
