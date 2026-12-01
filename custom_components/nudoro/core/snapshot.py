@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
@@ -98,6 +98,8 @@ class HouseSnapshot:
     baselines: Mapping[str, BaselineReading] = field(default_factory=dict, hash=False)
     # The home's time zone: weekdays and hours of day are local.
     timezone: tzinfo = UTC
+    # Daily mean outdoor temperature by local day, if a thermometer was found.
+    outdoor_days: Mapping[date, float] = field(default_factory=dict, hash=False)
 
     def relevant(
         self, domains: Iterable[str], device_classes: Iterable[str] | None = None

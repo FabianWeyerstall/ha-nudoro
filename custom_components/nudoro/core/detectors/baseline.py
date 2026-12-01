@@ -7,6 +7,7 @@ from typing import Final
 
 from ..baseline import (
     CLIMATE_DEVICE_CLASSES,
+    Aggregation,
     BaselineReading,
     Deviation,
     daily_deviation,
@@ -14,6 +15,7 @@ from ..baseline import (
     night_deviation,
 )
 from ..models import Category, Finding
+from ..seasonal import seasonal_deviation, weather_deviation
 from ..snapshot import HouseSnapshot
 
 DETECTOR_ID: Final = "baseline"
@@ -85,6 +87,18 @@ class BaselineDetector:
             if day is not None:
                 scored.append((day.z, self._finding(snapshot, reading, day, day_key)))
             entity = snapshot.get(reading.entity_id)
+            week_key = f"{self.id}_week:{reading.entity_id}"
+            week = self._week(
+                snapshot,
+                reading,
+                self.day_threshold_close
+                if week_key in open_keys
+                else self.day_threshold,
+            )
+            if week is not None:
+                scored.append(
+                    (week.z, self._finding(snapshot, reading, week, week_key))
+                )
             if entity is None or entity.device_class not in _BASE_LOAD_CLASSES:
                 continue
             night_key = f"{self.id}_night:{reading.entity_id}"
@@ -112,6 +126,26 @@ class BaselineDetector:
         ]
         return [finding for _, finding in kept]
 
+    @staticmethod
+    def _week(
+        snapshot: HouseSnapshot, reading: BaselineReading, threshold: float
+    ) -> Deviation | None:
+        if reading.aggregation is not Aggregation.CHANGE or not reading.days:
+            return None
+        today = snapshot.now.astimezone(snapshot.timezone).date()
+        if reading.weather_model is not None and snapshot.outdoor_days:
+            return weather_deviation(
+                reading.days,
+                snapshot.outdoor_days,
+                today,
+                reading.unit,
+                reading.weather_model,
+                threshold=threshold,
+            )
+        return seasonal_deviation(
+            reading.days, today, reading.unit, threshold=threshold
+        )
+
     def _finding(
         self,
         snapshot: HouseSnapshot,
@@ -133,7 +167,21 @@ class BaselineDetector:
             category = Category.HOUSEHOLD
         start = self.day_threshold if daily else self.threshold
         strength = min(max(deviation.z - start, 0.0), 4.0) / 4.0
-        if deviation.kind == "night":
+        if deviation.kind in ("season", "weather"):
+            word = "more" if high else "less"
+            context = (
+                "for this weather"
+                if deviation.kind == "weather"
+                else "for this time of year"
+            )
+            reason = (
+                f"{name}: last 7 days {word} than usual {context} "
+                f"({_rounded(deviation.value)} {unit} instead of about "
+                f"{_rounded(deviation.expected)} {unit})"
+            )
+            reason_key = f"baseline_{deviation.kind}_{'high' if high else 'low'}"
+            urgency = 0.2 + 0.15 * strength
+        elif deviation.kind == "night":
             reason = (
                 f"{name}: base load last night higher than usual "
                 f"({_rounded(deviation.value)} {unit} instead of about "

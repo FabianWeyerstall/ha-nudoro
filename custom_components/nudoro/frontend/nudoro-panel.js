@@ -232,6 +232,14 @@ const REASONS = {
     baseline_night_high: (d) =>
       `${d.entity}: base load last night higher than usual (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     stale: (d) => `${d.entity} has sent no new value for ${d.hours} h`,
+    baseline_season_high: (d) =>
+      `${d.entity}: last 7 days more than usual for this time of year (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_season_low: (d) =>
+      `${d.entity}: last 7 days less than usual for this time of year (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_weather_high: (d) =>
+      `${d.entity}: last 7 days more than usual for this weather (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_weather_low: (d) =>
+      `${d.entity}: last 7 days less than usual for this weather (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     heating_window: (d) => `${d.area}: heating while ${d.window} has been open for ${d.minutes} min`,
     heating_ineffective: (d) =>
       `${d.entity}: heating for ${d.hours} h, but the room stays at ${num(d.current, "en")} °C`,
@@ -258,6 +266,14 @@ const REASONS = {
     baseline_night_high: (d) =>
       `${d.entity}: Grundlast letzte Nacht höher als sonst (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     stale: (d) => `${d.entity} sendet seit ${d.hours} h keinen neuen Wert`,
+    baseline_season_high: (d) =>
+      `${d.entity}: letzte 7 Tage mehr als für diese Jahreszeit üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_season_low: (d) =>
+      `${d.entity}: letzte 7 Tage weniger als für diese Jahreszeit üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_weather_high: (d) =>
+      `${d.entity}: letzte 7 Tage mehr als für dieses Wetter üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_weather_low: (d) =>
+      `${d.entity}: letzte 7 Tage weniger als für dieses Wetter üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     heating_window: (d) => `${d.area}: Heizung läuft, ${d.window} ist seit ${d.minutes} min offen`,
     heating_ineffective: (d) =>
       `${d.entity}: Heizung läuft seit ${d.hours} h, der Raum bleibt bei ${num(d.current, "de")} °C`,

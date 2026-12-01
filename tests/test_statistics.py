@@ -29,6 +29,7 @@ def mock_recorder_before_hass(async_test_recorder: object) -> None:
 FREEZER = "sensor.freezer_power"
 METER = "sensor.house_energy"
 PV = "sensor.pv_power"
+OUTDOOR = "sensor.aussentemperatur"
 NOW = "2026-12-02 20:30:00+00:00"  # 12:30 in US/Pacific
 
 
@@ -67,6 +68,15 @@ async def test_profiles_and_recent_hours(
                 "device_class": "power",
                 "state_class": "measurement",
                 "unit_of_measurement": "W",
+            },
+        ),
+        (
+            OUTDOOR,
+            {
+                "device_class": "temperature",
+                "state_class": "measurement",
+                "unit_of_measurement": "°C",
+                "friendly_name": "Außentemperatur",
             },
         ),
     ):
@@ -114,6 +124,19 @@ async def test_profiles_and_recent_hours(
         },
         meter_stats,
     )
+    async_import_statistics(
+        hass,
+        {
+            "mean_type": StatisticMeanType.ARITHMETIC,
+            "has_sum": False,
+            "name": "Außentemperatur",
+            "source": "recorder",
+            "statistic_id": OUTDOOR,
+            "unit_class": "temperature",
+            "unit_of_measurement": "°C",
+        },
+        [{"start": start, "mean": 4.0, "min": 2.0, "max": 6.0} for start in history],
+    )
     await async_wait_recording_done(hass)
 
     source = BaselineSource(hass)
@@ -121,11 +144,19 @@ async def test_profiles_and_recent_hours(
     await source.async_refresh_profiles(build_snapshot(hass, now, None), now)
 
     status = source.status()
-    # The PV sensor is left out, the other two are watched and ready.
+    # The PV and outdoor sensors are left out, the other two are watched.
     assert status["watched"] == 2
     assert status["ready"] == 2
+    assert status["outdoor_entity"] == OUTDOOR
     readings = source.readings
     assert set(readings) == {FREEZER, METER}
+    # Daily values of the meter, and the outdoor temperature by day.
+    meter_days = readings[METER].days
+    assert len(meter_days) >= 28
+    assert 12.0 in meter_days.values()
+    assert set(source.outdoor_days.values()) == {4.0}
+    # Not enough history for a weather model yet.
+    assert status["weather_sensitive"] == []
     assert readings[METER].aggregation is Aggregation.CHANGE
     assert readings[METER].unit == "kWh"
     assert readings[FREEZER].recent[-1].value == 300.0

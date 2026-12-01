@@ -20,7 +20,7 @@ from enum import StrEnum
 from itertools import pairwise
 import re
 from statistics import median
-from typing import Final
+from typing import Any, Final
 
 from .snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot
 
@@ -45,6 +45,8 @@ _RELATIVE_FLOOR: Final = 0.10
 
 # Users put this label on any sensor with statistics to watch its normal values.
 BASELINE_LABEL: Final = "nudoro_baseline"
+# Users put this label on the outdoor thermometer if Nudoro does not find it.
+OUTDOOR_LABEL: Final = "nudoro_outdoor"
 # Sensors watched without a label: consumption of power, energy, gas, water.
 BASELINE_DEVICE_CLASSES: Final = frozenset({"power", "energy", "gas", "water"})
 # Indoor climate is watched without a label too. Outdoor sensors follow the
@@ -225,6 +227,10 @@ class BaselineReading:
     profile: Profile
     # Completed hours, oldest first, covering at least yesterday and today.
     recent: tuple[HourValue, ...] = ()
+    # Daily values (local days) over several years, for meters.
+    days: Mapping[date, float] = field(default_factory=dict, hash=False)
+    # Set when the meter's daily use clearly follows the outdoor temperature.
+    weather_model: Any = None
 
 
 @dataclass(frozen=True)
@@ -492,6 +498,53 @@ def baseline_aggregation(
     if _is_generation_or_storage(entity, snapshot):
         return None
     return aggregation
+
+
+_OUTDOOR_THERMOMETER_PARTS: Final = (
+    "aussen",
+    "außen",
+    "outdoor",
+    "outside",
+    "draussen",
+    "draußen",
+    "wetterstation",
+    "weather_station",
+    "weather station",
+)
+_NOT_AIR_PARTS: Final = (
+    "pool",
+    "boden",
+    "soil",
+    "taupunkt",
+    "dew",
+    "gefühlt",
+    "feels",
+    "cpu",
+    "chip",
+    "intern",
+    "wasser",
+    "water",
+    "min",
+    "max",
+)
+
+
+def is_outdoor_thermometer(entity: EntitySnapshot) -> bool:
+    """Return whether a sensor measures the outdoor air temperature."""
+    if entity.domain != "sensor" or entity.device_class != "temperature":
+        return False
+    if entity.state_class != "measurement" or IGNORE_LABEL in entity.labels:
+        return False
+    if OUTDOOR_LABEL in entity.labels:
+        return True
+    text = " ".join(
+        part
+        for part in (entity.entity_id, entity.name, entity.device_name or "")
+        if part
+    ).lower()
+    return any(part in text for part in _OUTDOOR_THERMOMETER_PARTS) and not any(
+        part in text for part in _NOT_AIR_PARTS
+    )
 
 
 def is_outdoor(entity: EntitySnapshot) -> bool:

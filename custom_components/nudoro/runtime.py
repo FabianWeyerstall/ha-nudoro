@@ -244,6 +244,7 @@ class NudoroRuntime:
             now,
             self.rain_expected_in,
             self.baseline.readings if self.baseline_enabled else None,
+            self.baseline.outdoor_days if self.baseline_enabled else None,
         )
         result = self.engine.run(snapshot, self.detectors)
         self.last_run = now
