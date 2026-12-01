@@ -27,7 +27,12 @@ _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-NEW_IN_0_4 = ("baseline", "appliance_done", "expected_run_missing")
+# Detectors added after the first release, by the minor version of the entry
+# that introduced them. Existing setups get them switched on.
+NEW_DETECTORS = {
+    2: ("baseline", "appliance_done", "expected_run_missing"),
+    3: ("stale",),
+}
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -61,13 +66,17 @@ async def async_migrate_entry(hass: HomeAssistant, entry: NudoroConfigEntry) -> 
     """Bring older entries up to date."""
     if entry.version > 1:
         return False
-    if entry.minor_version < 2:
-        # Version 0.4 brings new detectors; switch them on for existing
-        # setups too, like a fresh install would.
+    for minor_version, new in sorted(NEW_DETECTORS.items()):
+        if entry.minor_version >= minor_version:
+            continue
+        # New detectors are switched on for existing setups too, like a
+        # fresh install would have them.
         options = dict(entry.options)
         detectors = list(options.get(CONF_DETECTORS, DETECTOR_IDS))
-        detectors += [d for d in NEW_IN_0_4 if d not in detectors]
+        detectors += [d for d in new if d not in detectors]
         options[CONF_DETECTORS] = detectors
-        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
-        _LOGGER.info("Nudoro settings migrated: new detectors switched on")
+        hass.config_entries.async_update_entry(
+            entry, options=options, minor_version=minor_version
+        )
+        _LOGGER.info("Nudoro settings migrated: %s switched on", ", ".join(new))
     return True

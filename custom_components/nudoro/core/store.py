@@ -119,6 +119,26 @@ class FindingStore:
         finding.snoozed_until = None
         return finding
 
+    def feedback_counts(
+        self, *, key: str | None = None, detector: str | None = None
+    ) -> tuple[int, int]:
+        """Count (helpful, annoying) ratings of stored findings.
+
+        Filter by situation ``key`` or by ``detector``; ratings stay as long
+        as the findings are kept (30 days by default).
+        """
+        helpful = annoying = 0
+        for finding in self._findings:
+            if key is not None and finding.key != key:
+                continue
+            if detector is not None and finding.detector != detector:
+                continue
+            if finding.feedback is FeedbackKind.HELPFUL:
+                helpful += 1
+            elif finding.feedback is FeedbackKind.ANNOYING:
+                annoying += 1
+        return helpful, annoying
+
     def reports_since(self, key: str, since: datetime) -> int:
         """Count findings with this key detected at or after ``since``."""
         return sum(

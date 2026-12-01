@@ -182,6 +182,7 @@ const DETECTORS = {
     ],
     appliance_done: ["Appliance done", "Washing machine, dryer or dishwasher finished (power sensor)"],
     expected_run_missing: ["Daily run missing", "Entities labelled nudoro_daily_run that stayed off for 26 h"],
+    stale: ["Sensor stuck", "Battery temperature or humidity sensors that send nothing for 12 h"],
   },
   de: {
     window_rain: ["Fenster und Regen", "Fenster offen, Regen im Anmarsch"],
@@ -195,6 +196,7 @@ const DETECTORS = {
     ],
     appliance_done: ["Gerät fertig", "Waschmaschine, Trockner oder Spülmaschine ist durch (Leistungssensor)"],
     expected_run_missing: ["Täglicher Lauf blieb aus", "Mit nudoro_daily_run markiert und seit 26 h aus"],
+    stale: ["Sensor hängt", "Batterie-Temperatur- oder Feuchtesensoren, die 12 h nichts senden"],
   },
 };
 
@@ -223,6 +225,9 @@ const REASONS = {
       `${d.entity}: yesterday well above normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     baseline_day_low: (d) =>
       `${d.entity}: yesterday well below normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_night_high: (d) =>
+      `${d.entity}: base load last night higher than usual (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    stale: (d) => `${d.entity} has sent no new value for ${d.hours} h`,
     appliance_done: (d) => `${d.entity} is done`,
     expected_run_missing: (d) => `${d.entity} has not run for ${d.hours} h, it should daily`,
   },
@@ -243,6 +248,9 @@ const REASONS = {
       `${d.entity}: gestern deutlich über normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     baseline_day_low: (d) =>
       `${d.entity}: gestern deutlich unter normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_night_high: (d) =>
+      `${d.entity}: Grundlast letzte Nacht höher als sonst (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    stale: (d) => `${d.entity} sendet seit ${d.hours} h keinen neuen Wert`,
     appliance_done: (d) => `${d.entity} ist fertig`,
     expected_run_missing: (d) => `${d.entity} lief seit ${d.hours} h nicht, sollte täglich`,
   },

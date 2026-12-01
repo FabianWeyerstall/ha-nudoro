@@ -20,6 +20,7 @@ __all__ = [
     "ScoringContext",
     "ScoringWeights",
     "TierThresholds",
+    "feedback_factor",
     "score_finding",
     "tier_for",
 ]
@@ -116,6 +117,20 @@ def score_finding(
     if finding.severity is Severity.CRITICAL:
         score = max(score, weights.critical_floor)
     return min(max(score, 0.0), 1.0)
+
+
+def feedback_factor(situation: tuple[int, int], detector: tuple[int, int]) -> float:
+    """Return how much past ratings boost or dampen a new finding.
+
+    Both arguments are (helpful, annoying) counts: of the same situation (for
+    example this very window) and of the whole detector. The situation counts
+    most. Two "annoying" for the same window halve its score; one "helpful"
+    raises it by half. The result stays between 0.4 and 1.6, and critical
+    findings keep their floor whatever the ratings say.
+    """
+    own = (2 + situation[0]) / (2 + situation[1])
+    general = ((4 + detector[0]) / (4 + detector[1])) ** 0.5
+    return min(max(own * general, 0.4), 1.6)
 
 
 def tier_for(
