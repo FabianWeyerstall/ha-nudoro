@@ -8,7 +8,7 @@ import re
 from typing import Final
 
 from ..models import Category, Finding
-from ..snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot
+from ..snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot, is_excluded
 from .base import entity_finding
 
 # Users put this label on an appliance's power sensor (or its device).
@@ -36,7 +36,7 @@ def is_appliance(entity: EntitySnapshot) -> bool:
     """Return whether a power sensor belongs to an appliance worth a "done"."""
     if entity.domain != "sensor" or entity.device_class != "power":
         return False
-    if IGNORE_LABEL in entity.labels:
+    if is_excluded(entity, "appliances"):
         return False
     if APPLIANCE_LABEL in entity.labels:
         return True
@@ -189,7 +189,7 @@ def is_cooling(entity: EntitySnapshot) -> bool:
     """Return whether a power sensor belongs to a fridge or freezer."""
     if entity.domain != "sensor" or entity.device_class != "power":
         return False
-    if IGNORE_LABEL in entity.labels:
+    if is_excluded(entity, "cooling"):
         return False
     if COOLING_LABEL in entity.labels:
         return True

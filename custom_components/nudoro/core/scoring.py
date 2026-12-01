@@ -22,6 +22,7 @@ __all__ = [
     "TierThresholds",
     "explain_score",
     "feedback_factor",
+    "repeat_factor",
     "score_finding",
     "tier_for",
 ]
@@ -101,6 +102,15 @@ DEFAULT_CONTEXT: Final = ScoringContext()
 DEFAULT_THRESHOLDS: Final = TierThresholds()
 
 
+def repeat_factor(times_reported_recently: int) -> float:
+    """Return how much a repeat within a day lowers the score.
+
+    Each repeat costs 15 %, down to half at most: a door left open twice a
+    day still gets through, a window that keeps nagging slips to the brief.
+    """
+    return max(0.5, 1.0 - 0.15 * times_reported_recently)
+
+
 def score_finding(
     finding: Finding,
     context: ScoringContext = DEFAULT_CONTEXT,
@@ -113,7 +123,7 @@ def score_finding(
         + weights.category * weights.category_weights.get(finding.category, 0.5)
         + weights.actionable * (1.0 if finding.actionable else 0.0)
     )
-    novelty = 1.0 / (1.0 + context.times_reported_recently)
+    novelty = repeat_factor(context.times_reported_recently)
     score = base * novelty * context.feedback_factor
     if finding.severity is Severity.CRITICAL:
         score = max(score, weights.critical_floor)
@@ -151,7 +161,7 @@ def explain_score(
         },
         "base": round(sum(parts.values()), 1),
         "repeats": finding.repeats,
-        "novelty": round(1.0 / (1.0 + finding.repeats), 2),
+        "novelty": round(repeat_factor(finding.repeats), 2),
         "feedback": round(finding.feedback_factor, 2),
         "critical_floor": round(100 * weights.critical_floor)
         if finding.severity is Severity.CRITICAL

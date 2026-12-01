@@ -22,7 +22,7 @@ import re
 from statistics import median
 from typing import Any, Final
 
-from .snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot
+from .snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot, is_excluded
 
 # How much history a profile is built from. Eight weeks give about 40
 # weekday and 16 weekend samples per hour and follow the seasons.
@@ -577,6 +577,11 @@ def baseline_aggregation(
     elif entity.state_class in ("total", "total_increasing"):
         aggregation = Aggregation.CHANGE
     else:
+        return None
+    group = (
+        "climate" if entity.device_class in CLIMATE_DEVICE_CLASSES else "consumption"
+    )
+    if is_excluded(entity, group):
         return None
     if BASELINE_LABEL in entity.labels:
         return aggregation

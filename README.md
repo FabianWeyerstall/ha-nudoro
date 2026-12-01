@@ -52,8 +52,8 @@ mute them all. Nudoro sits between the data and your attention:
 | Security | **Motion while away**: indoor motion while every person is away | Persons; outdoor and camera sensors stay out |
 | Security | **Nobody home** and a window, door or garage door is open | Persons and contacts |
 | Weather and building | **Window and rain**: a window is open and rain is due within the hour | Hourly forecast of your weather entity |
-| Weather and building | **Open too long**: window 2 h, door or garage door 15 min | Contacts and covers |
-| Heating and energy | **Heating, window open**: a thermostat heats while a window in the same area has been open 10 min | Thermostats and areas |
+| Weather and building | **Open too long**: window 2 h, door or garage door 15 min (adjustable in the panel) | Contacts and covers |
+| Heating and energy | **Heating, window open**: a thermostat heats while a window in the same area has been open 10 min (adjustable) | Thermostats and areas |
 | Heating and energy | **Heating without effect**: heating for 2 h, the room is still a degree below target and not warmer | Thermostat temperatures |
 | Heating and energy | **Far from normal**: consumption or indoor climate three hours in a row, or a whole day, far off its usual values | Long-term statistics (see below) |
 | Heating and energy | **Base load up**: the lowest night hour of electricity clearly above usual nights | Long-term statistics |
@@ -63,11 +63,32 @@ mute them all. Nudoro sits between the data and your attention:
 | Household | **Daily run missing**: something that must run every day (pool pump) stayed off for 26 h | Chosen in the options |
 | Device health | **Battery low**: a replaceable battery below 15 %, one finding per device | Rechargeables (phones, home batteries) stay out |
 | Device health | **Not reporting**: a contact, safety, climate sensor, cover or lock unavailable for 6 h | Availability |
+| Device health | **Integration down**: many devices of one integration (Zigbee, Z-Wave, MQTT, Shelly …) unavailable together for 15 min: **one** finding naming the likely cause (coordinator, bridge, broker, network) instead of one per device | Availability and integration of every device |
 | Device health | **Sensor stuck**: a battery thermometer stays available but sends nothing for 12 h | Last report time |
+
+> **Not a certified safety system.** Nudoro passes on what your smoke, CO,
+> gas and water sensors report, but it depends on Home Assistant, your
+> network, the integrations and your phone. Keep certified detectors with
+> their own alarm sound (smoke and CO detectors to EN 14604 / EN 50291), and
+> do not rely on Nudoro alone where lives or property are at stake.
 
 The panel's **"Watched automatically"** overview shows what Nudoro found in
 your home: how many windows, detectors, thermostats, meters and so on, which
 outdoor thermometer it suggests and which meters follow the weather.
+
+**Tap a group** to see every device in it, sorted by room, with its kind
+(water, smoke, window, door …). There you can:
+
+- **take a device out** of this group only (✕), and put it back later;
+- **add a device** Nudoro did not recognise, for example a leak sensor
+  without a device class or a contact Nudoro should treat as a door;
+- tap a device to open Home Assistant's dialog with its values and settings.
+
+New devices are sorted in by themselves within the hour and marked **new**
+for a week, in the group and in a line above the overview. Under *Windows,
+doors, gates* you also set **after how many minutes** an open window, door,
+garage door or a window while heating is reported. Changes apply at once,
+without a restart or reload.
 
 ### Normal values, seasons and weather
 
@@ -136,8 +157,9 @@ see exactly this calculation for that finding. Four parts add up to the base:
 
 The base is then scaled:
 
-- **Repeats**: the same situation again within 24 hours counts half the
-  second time, a third the third time, and so on.
+- **Repeats**: each repeat of the same situation within 24 hours costs
+  15 %, down to half at most. A door left open twice a day still gets
+  through; a window that keeps nagging slips to the daily brief.
 - **Your ratings** (*Yes, helpful* / *No, annoying* in the panel, *Helpful*
   / *Annoying* on the push) for the same situation count most, those for the
   whole detector a little. Two "annoying" for the same window halve its importance,
@@ -180,10 +202,9 @@ Everything else is in the integration's **options**, in two sections:
 - **Devices**: outdoor thermometer, what must run daily, appliances, fridges
   and freezers Nudoro did not recognise by name, extra sensors for normal
   values, and devices to ignore. Every list takes several devices; a new field
-  appears after each pick. Easier: the **Special devices** card in the panel
-  under *Settings* shows the lists as chips, suggests likely candidates
-  (pumps first) and names what Nudoro already found by itself. A device can
-  also be ignored straight from a finding in the panel.
+  appears after each pick. Easier: in the panel under *Settings → Watched
+  automatically*, open the group and add or remove devices there. A device
+  can also be ignored straight from a finding in the panel.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
 `nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) still work for those
@@ -202,15 +223,18 @@ Companion App: pull down on the panel, or close and reopen the app).
   what to push and what to keep quiet), plus a button per device that opens Home Assistant's
   own dialog with its values, history and settings (rename it there); the
   history of the last seven days by day; hidden
-  findings; the automatic overview with the outdoor thermometer to confirm;
-  special devices; each detector's statistics; recipients (add, edit,
-  remove) and delivery. Every finding shows its
+  findings; under *Settings* notifications (recipients to add, edit and
+  remove, the switch for real notifications, a test brief), the automatic
+  overview with groups to open, the outdoor thermometer to confirm and the
+  wait times, and each detector's statistics. Every finding shows its
   **importance** from 0 to 100 and its tier; tap it to see what it is made of
   (urgency, significance, category, whether you can act, repeats, your
   ratings) and from which value a push comes; see
   [How findings are scored](#how-findings-are-scored).
 - **Sensors** "Open findings" and "Shadow log", **switch** "Shadow mode",
-  **button** "Send daily brief now", **event** "New finding" (event type =
+  **button** "Send daily brief now" (always sends a message, "Nothing new,
+  all is well" if needed, also in shadow mode: a quick test that pushes
+  arrive), **event** "New finding" (event type =
   category) and the bus event `nudoro_finding`.
 - **Actions** `nudoro.get_findings`, `nudoro.feedback`, `nudoro.acknowledge`,
   `nudoro.snooze`, `nudoro.send_digest`.
@@ -234,6 +258,8 @@ Companion App: pull down on the panel, or close and reopen the app).
   automatically and can only be confirmed in the app, never by voice. Other
   dangerous devices (oven, fan heater) will get their own list in the panel
   with that feature; there is nothing to set up for it now.
+- **Not a certified safety system.** Alarms are passed on as fast as
+  possible, but certified detectors with their own siren stay essential.
 - **Local first.** Your data stays in Home Assistant.
 
 ## Development
@@ -305,8 +331,8 @@ Daten und deiner Aufmerksamkeit:
 | Sicherheit | **Bewegung bei Abwesenheit**: Bewegung im Haus, während alle weg sind | Personen; Außen- und Kamerasensoren zählen nicht |
 | Sicherheit | **Niemand zu Hause** und ein Fenster, eine Tür oder das Garagentor ist offen | Personen und Kontakte |
 | Wetter und Gebäude | **Fenster und Regen**: Fenster offen, Regen in der nächsten Stunde | Stündliche Vorhersage der Wetter-Entität |
-| Wetter und Gebäude | **Zu lange offen**: Fenster 2 h, Tür oder Garagentor 15 min | Kontakte und Abdeckungen |
-| Heizung und Energie | **Heizen bei offenem Fenster**: Thermostat heizt, ein Fenster im selben Bereich ist seit 10 min offen | Thermostate und Bereiche |
+| Wetter und Gebäude | **Zu lange offen**: Fenster 2 h, Tür oder Garagentor 15 min (im Panel einstellbar) | Kontakte und Abdeckungen |
+| Heizung und Energie | **Heizen bei offenem Fenster**: Thermostat heizt, ein Fenster im selben Bereich ist seit 10 min offen (einstellbar) | Thermostate und Bereiche |
 | Heizung und Energie | **Heizung ohne Wirkung**: heizt seit 2 h, der Raum liegt noch 1 °C unter dem Ziel und wird nicht wärmer | Thermostat-Temperaturen |
 | Heizung und Energie | **Abweichung vom Normalwert**: Verbrauch oder Raumklima drei Stunden am Stück oder einen ganzen Tag weit weg vom Üblichen | Langzeitstatistik (siehe unten) |
 | Heizung und Energie | **Grundlast gestiegen**: niedrigste Nachtstunde beim Strom deutlich über den üblichen Nächten | Langzeitstatistik |
@@ -316,11 +342,35 @@ Daten und deiner Aufmerksamkeit:
 | Haushalt | **Täglicher Lauf blieb aus**: was täglich laufen muss (Poolpumpe), war 26 h aus | In den Optionen gewählt |
 | Gerätezustand | **Batterie schwach**: Wechselbatterie unter 15 %, ein Befund pro Gerät | Akkus (Handys, Hausspeicher) bleiben draußen |
 | Gerätezustand | **Meldet sich nicht**: Kontakt-, Sicherheits-, Klimasensor, Abdeckung oder Schloss 6 h nicht erreichbar | Verfügbarkeit |
+| Gerätezustand | **Integration ausgefallen**: viele Geräte einer Integration (Zigbee, Z-Wave, MQTT, Shelly …) seit 15 min gleichzeitig nicht erreichbar: **ein** Befund mit der vermutlichen Ursache (Koordinator, Bridge, Broker, Netzwerk) statt einer pro Gerät | Verfügbarkeit und Integration jedes Geräts |
 | Gerätezustand | **Sensor hängt**: Batterie-Thermometer ist erreichbar, sendet aber 12 h nichts | Zeit der letzten Meldung |
+
+> **Kein zertifiziertes Sicherheitssystem.** Nudoro gibt weiter, was deine
+> Rauch-, CO-, Gas- und Wassermelder melden, hängt dabei aber von Home
+> Assistant, deinem Netzwerk, den Integrationen und deinem Handy ab. Behalte
+> zertifizierte Melder mit eigenem Alarmton (Rauch- und CO-Melder nach
+> EN 14604 / EN 50291) und verlass dich dort, wo es um Leben oder Eigentum
+> geht, nicht allein auf Nudoro.
 
 Im Panel zeigt **„Automatisch beobachtet“**, was Nudoro bei dir gefunden hat:
 wie viele Fenster, Melder, Thermostate, Zähler und so weiter, welches
 Außenthermometer es vorschlägt und welche Zähler dem Wetter folgen.
+
+**Tippe auf eine Gruppe**, dann siehst du jedes Gerät darin, nach Raum
+sortiert und mit seiner Art (Wasser, Rauch, Fenster, Tür …). Dort kannst du:
+
+- **ein Gerät herausnehmen**, nur aus dieser Gruppe (✕), und später wieder
+  aufnehmen;
+- **ein Gerät hinzufügen**, das Nudoro nicht erkannt hat, etwa einen
+  Leckagesensor ohne Geräteklasse oder einen Kontakt, der als Tür gelten soll;
+- auf ein Gerät tippen, um den Home-Assistant-Dialog mit Werten und
+  Einstellungen zu öffnen.
+
+Neue Geräte ordnet Nudoro innerhalb einer Stunde selbst ein und markiert sie
+eine Woche lang als **neu**, in der Gruppe und in einer Zeile über der
+Übersicht. Unter *Fenster, Türen, Tore* stellst du außerdem ein, **nach wie
+vielen Minuten** ein offenes Fenster, eine Tür, ein Garagentor oder ein Fenster
+beim Heizen gemeldet wird. Änderungen gelten sofort, ohne Neustart.
 
 ### Normalwerte, Jahreszeit und Wetter
 
@@ -394,8 +444,10 @@ Grundpunkte:
 
 Danach wird skaliert:
 
-- **Wiederholung**: Dieselbe Situation innerhalb von 24 Stunden zählt beim
-  zweiten Mal halb, beim dritten Mal ein Drittel und so weiter.
+- **Wiederholung**: Jede Wiederholung derselben Situation innerhalb von 24
+  Stunden kostet 15 %, höchstens bis zur Hälfte. Eine Tür, die zweimal am Tag
+  zu lange offen steht, kommt weiter durch; ein Fenster, das ständig nervt,
+  rutscht in den Tagesbrief.
 - **Deine Bewertungen** (*Ja, hilfreich* / *Nein, nervt* im Panel,
   *Hilfreich* / *Nervt* am Push) für dieselbe Situation zählen am meisten,
   die für den ganzen Detektor ein wenig. Zweimal „nervt“ für dasselbe Fenster
@@ -442,10 +494,9 @@ Alles Weitere steht in den **Optionen** der Integration, in zwei Abschnitten:
   „fertig“-Meldung, Kühl- und Gefriergeräte, deren Namen Nudoro nicht erkennt,
   weitere Sensoren für Normalwerte und Geräte, die Nudoro ignorieren soll. Jede
   Liste nimmt mehrere Geräte; nach jeder Auswahl erscheint ein neues Feld.
-  Bequemer: Die Karte **Besondere Geräte** im Panel unter *Einstellungen* zeigt die
-  Listen als Chips, schlägt passende Kandidaten vor (Pumpen zuerst) und nennt,
-  was Nudoro schon selbst erkannt hat. Ein Gerät lässt sich auch direkt an
-  einem Befund im Panel ignorieren.
+  Bequemer: im Panel unter *Einstellungen → Automatisch beobachtet* die Gruppe
+  öffnen und dort Geräte hinzufügen oder herausnehmen. Ein Gerät lässt sich
+  auch direkt an einem Befund im Panel ignorieren.
 
 Labels (`nudoro_ignore`, `nudoro_daily_run`, `nudoro_appliance`,
 `nudoro_cooling`, `nudoro_baseline`, `nudoro_outdoor`) funktionieren weiter,
@@ -466,15 +517,19 @@ Companion App: im Panel nach unten ziehen oder die App schließen und wieder
   ein Knopf, der den Home-Assistant-Dialog mit Werten, Verlauf und
   Einstellungen öffnet (dort lässt es sich auch umbenennen); der Verlauf der
   letzten 7 Tage nach Tagen; ausgeblendete Befunde; die automatische Übersicht
-  mit dem Außenthermometer zum Bestätigen; besondere Geräte; Statistik je
-  Detektor; Empfänger (hinzufügen, bearbeiten, entfernen) und Zustellung.
+  unter *Einstellungen* die Benachrichtigungen (Empfänger hinzufügen,
+  bearbeiten, entfernen, Schalter für echte Benachrichtigungen, Test-Tagesbrief),
+  die Übersicht mit aufklappbaren Gruppen, dem Außenthermometer zum Bestätigen
+  und den Wartezeiten, und die Statistik je Detektor.
   Jeder Befund zeigt seine **Wichtigkeit** von 0 bis 100 und seine
   Stufe; antippen zeigt, woraus sie sich zusammensetzt (Dringlichkeit,
   Bedeutung, Kategorie, ob man etwas tun kann, Wiederholung, deine
   Bewertungen) und ab welchem Wert ein Push kommt; siehe
   [Wie Befunde gewertet werden](#wie-befunde-gewertet-werden).
 - **Sensoren** „Offene Befunde“ und „Schattenprotokoll“, **Schalter**
-  „Schattenmodus“, **Knopf** „Tagesbrief jetzt senden“, **Ereignis** „Neuer
+  „Schattenmodus“, **Knopf** „Tagesbrief jetzt senden“ (schickt immer eine
+  Nachricht, notfalls „Nichts Neues, alles in Ordnung“, auch im
+  Schattenmodus: ein schneller Test, ob Pushes ankommen), **Ereignis** „Neuer
   Befund“ (Ereignistyp = Kategorie) und das Bus-Ereignis `nudoro_finding`.
 - **Aktionen** `nudoro.get_findings`, `nudoro.feedback`, `nudoro.acknowledge`,
   `nudoro.snooze`, `nudoro.send_digest`.
@@ -499,6 +554,9 @@ Companion App: im Panel nach unten ziehen oder die App schließen und wieder
   Sprache. Weitere gefährliche Geräte (Backofen, Heizlüfter) bekommen mit
   dieser Funktion eine eigene Liste im Panel; jetzt ist dafür nichts
   einzurichten.
+- **Kein zertifiziertes Sicherheitssystem.** Alarme gibt Nudoro so schnell
+  wie möglich weiter, zertifizierte Melder mit eigener Sirene bleiben trotzdem
+  unverzichtbar.
 - **Lokal zuerst.** Deine Daten bleiben in Home Assistant.
 
 ## License

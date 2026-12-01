@@ -80,6 +80,16 @@ DEVICE_KEYS = (
     CONF_IGNORED_ENTITIES,
 )
 
+FORM_KEYS = frozenset(
+    {
+        CONF_SHADOW_MODE,
+        CONF_DETECTORS,
+        CONF_WEATHER_ENTITY,
+        *DELIVERY_KEYS,
+        *DEVICE_KEYS,
+    }
+)
+
 
 def _entities(**config: Any) -> EntitySelector:
     return EntitySelector(EntitySelectorConfig(multiple=True, **config))
@@ -202,11 +212,19 @@ class NudoroOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Show and save the options. Sections are stored flat."""
         if user_input is not None:
+            # Keep what the panel set (groups, wait times); the form owns the rest.
             options = {
                 key: value
-                for key, value in user_input.items()
-                if key not in (SECTION_DELIVERY, SECTION_DEVICES)
+                for key, value in self.config_entry.options.items()
+                if key not in FORM_KEYS
             }
+            options.update(
+                {
+                    key: value
+                    for key, value in user_input.items()
+                    if key not in (SECTION_DELIVERY, SECTION_DEVICES)
+                }
+            )
             options.update(user_input.get(SECTION_DELIVERY, {}))
             options.update(
                 {

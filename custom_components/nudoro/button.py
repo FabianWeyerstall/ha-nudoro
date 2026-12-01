@@ -35,5 +35,5 @@ class SendDigestButton(ButtonEntity):
         self._attr_device_info = nudoro_device(entry_id)
 
     async def async_press(self) -> None:
-        """Send the brief."""
-        await self.runtime.async_send_digest()
+        """Send the brief now, to everyone, even with nothing new."""
+        await self.runtime.async_send_test_digest()

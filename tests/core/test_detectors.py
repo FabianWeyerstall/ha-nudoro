@@ -8,6 +8,7 @@ from custom_components.nudoro.core.detectors import DETECTOR_IDS, build_detector
 from custom_components.nudoro.core.detectors.device_health import (
     BatteryLowDetector,
     UnavailableDetector,
+    find_outages,
 )
 from custom_components.nudoro.core.detectors.openings import (
     NobodyHomeOpenDetector,
@@ -17,6 +18,7 @@ from custom_components.nudoro.core.detectors.openings import (
 )
 from custom_components.nudoro.core.models import Category
 from custom_components.nudoro.core.snapshot import EntitySnapshot
+from custom_components.nudoro.core.texts import finding_text
 
 from .helpers import NOW, entity, snapshot
 
@@ -373,3 +375,92 @@ def test_battery_hint_names_the_device() -> None:
     [finding] = BatteryLowDetector().evaluate(snap, NONE)
     assert finding.reason == "Key ring reports a low battery"
     assert finding.reason_data["entity"] == "Key ring"
+
+
+class TestOutage:
+    """Many devices of one integration offline together: one finding."""
+
+    def zigbee(
+        self, down: int, total: int = 8, since: timedelta = timedelta(minutes=30)
+    ):
+        return [
+            entity(
+                f"binary_sensor.fenster_{i}",
+                "unavailable" if i < down else "off",
+                device_class="window",
+                since=since + timedelta(seconds=20 * i)
+                if i < down
+                else timedelta(hours=3),
+                platform="zha",
+                device_id=f"zha_{i}",
+                area="Bad" if i % 2 else "Flur",
+            )
+            for i in range(total)
+        ]
+
+    def test_coordinator_down_is_one_finding(self) -> None:
+        snap = snapshot(*self.zigbee(down=6, since=timedelta(hours=7)))
+        findings = UnavailableDetector().evaluate(snap, NONE)
+        assert [f.key for f in findings] == ["unavailable:integration:zha"]
+        [finding] = findings
+        assert finding.reason_data == {
+            "source": "Zigbee (ZHA)",
+            "count": 6,
+            "total": 8,
+            "minutes": 421,
+        }
+        assert set(finding.areas) == {"Bad", "Flur"}
+        assert len(finding.entity_ids) == 6
+        assert finding_text(finding, "de").startswith(
+            "Zigbee (ZHA): 6 von 8 Geräten seit 7 h gleichzeitig nicht erreichbar"
+        )
+
+    def test_reported_after_a_quarter_hour(self) -> None:
+        early = snapshot(*self.zigbee(down=6, since=timedelta(minutes=5)))
+        assert UnavailableDetector().evaluate(early, NONE) == []
+        later = snapshot(*self.zigbee(down=6, since=timedelta(minutes=20)))
+        assert len(UnavailableDetector().evaluate(later, NONE)) == 1
+
+    def test_one_or_two_devices_are_no_outage(self) -> None:
+        snap = snapshot(*self.zigbee(down=2, since=timedelta(hours=7)))
+        assert find_outages(snap) == {}
+        # They are still reported one by one after six hours.
+        assert len(UnavailableDetector().evaluate(snap, NONE)) == 2
+
+    def test_devices_dropping_out_at_different_times(self) -> None:
+        spread = [
+            entity(
+                f"binary_sensor.fenster_{i}",
+                "unavailable",
+                device_class="window",
+                since=timedelta(hours=7 + 2 * i),
+                platform="zha",
+                device_id=f"zha_{i}",
+            )
+            for i in range(4)
+        ]
+        assert find_outages(snapshot(*spread)) == {}
+
+    def test_helpers_and_unknown_states_do_not_count(self) -> None:
+        templates = [
+            entity(
+                f"sensor.calc_{i}",
+                "unavailable",
+                device_class="power",
+                since=timedelta(hours=1),
+                platform="template",
+            )
+            for i in range(6)
+        ]
+        unknown = [
+            entity(
+                f"sensor.temp_{i}",
+                "unknown",
+                device_class="temperature",
+                since=timedelta(hours=1),
+                platform="esphome",
+                device_id=f"esp_{i}",
+            )
+            for i in range(6)
+        ]
+        assert find_outages(snapshot(*templates, *unknown)) == {}

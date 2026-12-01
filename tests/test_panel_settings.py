@@ -3,6 +3,7 @@ relearning normal values after a device got a new job."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -185,66 +186,6 @@ async def test_push_to_a_notify_entity(
     assert len(sent) == 1
 
 
-async def test_device_lists_from_the_panel(
-    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
-) -> None:
-    """The lists show suggestions and what Nudoro already found by itself."""
-    hass.states.async_set("switch.poolpumpe", "off", {"friendly_name": "Poolpumpe"})
-    hass.states.async_set("switch.lampe", "off", {"friendly_name": "Lampe"})
-    hass.states.async_set(
-        "sensor.waschmaschine_power",
-        "0",
-        {
-            "device_class": "power",
-            "state_class": "measurement",
-            "unit_of_measurement": "W",
-            "friendly_name": "Waschmaschine Leistung",
-        },
-    )
-    entry = await setup_nudoro(hass)
-    client = await hass_ws_client(hass)
-
-    devices = (await ws_call(client, type="nudoro/devices"))["result"]
-    assert "ignored_entities" not in devices
-    daily = devices["daily_run_entities"]
-    assert daily["selected"] == []
-    assert daily["candidates"][0] == {
-        "entity_id": "switch.poolpumpe",
-        "name": "Poolpumpe",
-        "suggested": True,
-    }
-    assert devices["appliance_entities"]["auto"] == ["Waschmaschine Leistung"]
-
-    response = await ws_call(
-        client,
-        type="nudoro/set_list",
-        key="daily_run_entities",
-        entity_ids=["switch.poolpumpe", "switch.lampe", "switch.poolpumpe"],
-    )
-    assert response["result"] == {
-        "daily_run_entities": ["switch.lampe", "switch.poolpumpe"]
-    }
-    await hass.async_block_till_done()
-    assert entry.options["daily_run_entities"] == ["switch.lampe", "switch.poolpumpe"]
-    daily = (await ws_call(client, type="nudoro/devices"))["result"][
-        "daily_run_entities"
-    ]
-    assert [e["entity_id"] for e in daily["selected"]] == [
-        "switch.lampe",
-        "switch.poolpumpe",
-    ]
-    assert all(e["entity_id"] != "switch.lampe" for e in daily["candidates"])
-
-    await ws_call(
-        client, type="nudoro/set_list", key="daily_run_entities", entity_ids=[]
-    )
-    await hass.async_block_till_done()
-    assert "daily_run_entities" not in entry.options
-
-    wrong = await ws_call(client, type="nudoro/set_list", key="outdoor", entity_ids=[])
-    assert not wrong["success"]
-
-
 async def test_new_normal(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
@@ -294,3 +235,276 @@ async def test_real_notifications_switch(
     await ws_call(client, type="nudoro/set_shadow", enabled=True)
     await hass.async_block_till_done()
     assert entry.runtime_data.shadow_mode is True
+
+
+def add_sensor(
+    hass: HomeAssistant,
+    entity_id: str,
+    state: str,
+    area: str | None = None,
+    **attrs: Any,
+) -> None:
+    """Register an entity (optionally in an area) and set its state."""
+    from homeassistant.helpers import area_registry as ar, entity_registry as er
+
+    domain, object_id = entity_id.split(".")
+    registry = er.async_get(hass)
+    entry = registry.async_get_or_create(
+        domain, "test", object_id, suggested_object_id=object_id
+    )
+    assert entry.entity_id == entity_id
+    if area:
+        area_id = (
+            ar.async_get(hass).async_get_area_by_name(area)
+            or ar.async_get(hass).async_create(area)
+        ).id
+        registry.async_update_entity(entity_id, area_id=area_id)
+    hass.states.async_set(entity_id, state, attrs)
+
+
+async def test_groups_show_rooms_and_take_changes(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """A group lists its devices with rooms; devices can go, come back or be added."""
+    add_sensor(hass, "binary_sensor.wasser_bad", "off", "Bad", device_class="moisture")
+    add_sensor(
+        hass, "binary_sensor.regensensor", "off", device_class="moisture"
+    )  # weather station: not a leak
+    add_sensor(hass, "binary_sensor.leckage_keller", "off", "Keller")
+    add_sensor(hass, "binary_sensor.kellertuer_kontakt", "off", "Keller")
+    entry = await setup_nudoro(hass)
+    runtime = entry.runtime_data
+    client = await hass_ws_client(hass)
+
+    alarms = (await ws_call(client, type="nudoro/group", group="alarms"))["result"]
+    assert [(m["entity_id"], m["area"], m["detail"]) for m in alarms["members"]] == [
+        ("binary_sensor.wasser_bad", "Bad", "moisture")
+    ]
+    assert alarms["members"][0]["new"] is False  # there from the start
+    candidates = [c["entity_id"] for c in alarms["candidates"]]
+    assert "binary_sensor.leckage_keller" in candidates
+    assert runtime.coverage()["alarms"] == 1
+
+    # Take the leak sensor out: it no longer raises an alarm.
+    removed = (
+        await ws_call(
+            client,
+            type="nudoro/group_change",
+            group="alarms",
+            entity_id="binary_sensor.wasser_bad",
+            action="remove",
+        )
+    )["result"]
+    assert removed["members"] == []
+    assert removed["removed"] == [
+        {"entity_id": "binary_sensor.wasser_bad", "name": "wasser bad", "area": "Bad"}
+    ]
+    assert entry.options["exclude_alarms"] == ["binary_sensor.wasser_bad"]
+    hass.states.async_set(
+        "binary_sensor.wasser_bad", "on", {"device_class": "moisture"}
+    )
+    await runtime.async_evaluate()
+    assert not [
+        f for f in runtime.store.open_findings() if f.detector == "safety_alarm"
+    ]
+
+    # Put it back, and add a sensor Nudoro did not recognise.
+    await ws_call(
+        client,
+        type="nudoro/group_change",
+        group="alarms",
+        entity_id="binary_sensor.wasser_bad",
+        action="restore",
+    )
+    added = (
+        await ws_call(
+            client,
+            type="nudoro/group_change",
+            group="alarms",
+            entity_id="binary_sensor.leckage_keller",
+            action="add",
+        )
+    )["result"]
+    assert {(m["entity_id"], m["added"]) for m in added["members"]} == {
+        ("binary_sensor.wasser_bad", False),
+        ("binary_sensor.leckage_keller", True),
+    }
+    assert "exclude_alarms" not in entry.options
+    assert entry.options["include_alarms"] == ["binary_sensor.leckage_keller"]
+    await runtime.async_evaluate()
+    assert [f.entity_ids for f in runtime.store.open_findings()] == [
+        ("binary_sensor.wasser_bad",)
+    ]
+
+    # Removing a device added by hand simply takes it off the list.
+    await ws_call(
+        client,
+        type="nudoro/group_change",
+        group="alarms",
+        entity_id="binary_sensor.leckage_keller",
+        action="remove",
+    )
+    assert "include_alarms" not in entry.options
+    assert "exclude_alarms" not in entry.options
+
+    # A contact added to the openings is recognised as a door by its name.
+    openings = (
+        await ws_call(
+            client,
+            type="nudoro/group_change",
+            group="openings",
+            entity_id="binary_sensor.kellertuer_kontakt",
+            action="add",
+        )
+    )["result"]
+    assert [(m["entity_id"], m["detail"]) for m in openings["members"]] == [
+        ("binary_sensor.kellertuer_kontakt", "door")
+    ]
+    assert openings["wait_times"] == {
+        "window": 120,
+        "door": 15,
+        "garage": 15,
+        "heating_window": 10,
+    }
+
+    batteries = (await ws_call(client, type="nudoro/group", group="batteries"))[
+        "result"
+    ]
+    assert batteries["candidates"] is None
+
+    unknown = await ws_call(
+        client,
+        type="nudoro/group_change",
+        group="alarms",
+        entity_id="binary_sensor.gone",
+        action="add",
+    )
+    assert unknown["error"]["code"] == "not_found"
+
+
+async def test_new_devices_are_marked(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Devices that show up later are sorted in by themselves and marked new."""
+    freezer.move_to(MIDDAY)
+    add_sensor(hass, "binary_sensor.rauch_flur", "off", "Flur", device_class="smoke")
+    entry = await setup_nudoro(hass)
+    runtime = entry.runtime_data
+    assert runtime.coverage()["new"] == []
+
+    add_sensor(
+        hass, "binary_sensor.rauch_kind", "off", "Kinderzimmer", device_class="smoke"
+    )
+    details = runtime.group_details("alarms")
+    assert {m["entity_id"]: m["new"] for m in details["members"]} == {
+        "binary_sensor.rauch_flur": False,
+        "binary_sensor.rauch_kind": True,
+    }
+    [new] = runtime.coverage()["new"]
+    assert new["entity_id"] == "binary_sensor.rauch_kind"
+    assert new["groups"] == ["alarms", "availability"]
+    assert "first_seen" in runtime._data_to_store()
+
+    freezer.tick(timedelta(days=8))
+    assert runtime.coverage()["new"] == []
+
+
+async def test_wait_times(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """A window may stay open as long as set in the panel."""
+    freezer.move_to(MIDDAY)
+    add_sensor(hass, "binary_sensor.fenster_bad", "on", "Bad", device_class="window")
+    entry = await setup_nudoro(hass)
+    runtime = entry.runtime_data
+
+    freezer.tick(timedelta(minutes=20))
+    await runtime.async_evaluate()
+    assert not runtime.store.open_findings()
+
+    runtime.set_wait_times({"window": 15})
+    assert entry.options["wait_times"] == {"window": 15}
+    await runtime.async_evaluate()
+    [finding] = runtime.store.open_findings()
+    assert finding.detector == "open_too_long"
+
+    # Back to the default: nothing custom is stored.
+    runtime.set_wait_times({"window": 120})
+    assert "wait_times" not in entry.options
+
+
+async def test_wait_times_from_the_panel(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The panel sets wait times within sensible limits."""
+    entry = await setup_nudoro(hass)
+    client = await hass_ws_client(hass)
+    result = await ws_call(client, type="nudoro/set_wait_times", door=5, garage=30)
+    assert result["result"] == {
+        "window": 120,
+        "door": 5,
+        "garage": 30,
+        "heating_window": 10,
+    }
+    assert entry.options["wait_times"] == {"door": 5, "garage": 30}
+    bad = await ws_call(client, type="nudoro/set_wait_times", door=0)
+    assert not bad["success"]
+
+
+async def test_options_form_keeps_panel_settings(hass: HomeAssistant) -> None:
+    """Saving the options form does not drop what the panel set."""
+    entry = await setup_nudoro(hass)
+    entry.runtime_data.set_options(
+        {"exclude_alarms": ["binary_sensor.x"], "wait_times": {"door": 5}}, reload=False
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_SHADOW_MODE: True,
+            CONF_DETECTORS: ["open_too_long"],
+            "delivery": {
+                "digest_time": "19:00:00",
+                "quiet_start": "22:00:00",
+                "quiet_end": "07:00:00",
+                "daily_budget": 5,
+            },
+            "devices": {},
+        },
+    )
+    await hass.async_block_till_done()
+    assert entry.options["exclude_alarms"] == ["binary_sensor.x"]
+    assert entry.options["wait_times"] == {"door": 5}
+    assert entry.options[CONF_DETECTORS] == ["open_too_long"]
+
+
+async def test_test_digest_always_arrives(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The panel's button sends a message even with nothing new, also in shadow mode."""
+    add_targets(hass)
+    sent = async_mock_service(hass, "notify", "send_message")
+    await setup_nudoro(
+        hass,
+        recipients=[
+            ConfigSubentryData(
+                data={CONF_NOTIFY_SERVICE: TELEGRAM, CONF_ADMIN: True},
+                subentry_type=SUBENTRY_RECIPIENT,
+                title="Familie",
+                unique_id=None,
+            ),
+            ConfigSubentryData(
+                data={CONF_NOTIFY_SERVICE: "notify.gone", CONF_ADMIN: True},
+                subentry_type=SUBENTRY_RECIPIENT,
+                title="Alt",
+                unique_id=None,
+            ),
+        ],
+    )
+    client = await hass_ws_client(hass)
+    result = (await ws_call(client, type="nudoro/send_digest"))["result"]
+    assert result == {
+        "sent": 1,
+        "results": [{"name": "Familie", "ok": True}, {"name": "Alt", "ok": False}],
+    }
+    [message] = sent
+    assert "Nothing new, all is well." in message.data["message"]
+    assert "Shadow mode is on" in message.data["message"]
