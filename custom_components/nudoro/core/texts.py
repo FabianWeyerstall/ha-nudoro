@@ -70,6 +70,8 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "open_too_long": lambda d: (
             f"{d['entity']} has been open for {d['minutes']} min"
+            + (f", usually up to {d['usual']} min" if d.get("usual") else "")
+            + (f" (opened by {d['by']})" if d.get("by") else "")
         ),
         "nobody_home_open": lambda d: f"Nobody is home and {d['entity']} is open",
         "battery_low": lambda d: _battery(d, "en"),
@@ -149,7 +151,11 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         "window_rain": lambda d: (
             f"Regen in etwa {d['minutes']} min und {d['entity']} ist offen"
         ),
-        "open_too_long": lambda d: f"{d['entity']} ist seit {d['minutes']} min offen",
+        "open_too_long": lambda d: (
+            f"{d['entity']} ist seit {d['minutes']} min offen"
+            + (f", üblich sind bis {d['usual']} min" if d.get("usual") else "")
+            + (f" (geöffnet von {d['by']})" if d.get("by") else "")
+        ),
         "nobody_home_open": lambda d: (
             f"Niemand ist zu Hause und {d['entity']} ist offen"
         ),
@@ -243,6 +249,8 @@ _UI: Final[Mapping[str, Mapping[str, str]]] = {
         "later": "Later",
         "nothing": "Nothing notable right now.",
         "digest_nothing": "Nothing new, all is well.",
+        "resolved_title": "All clear",
+        "resolved": "{subject}: back to normal.",
         "digest_shadow": "Shadow mode is on: findings are not sent yet.",
         "open_intro": "Open findings:",
     },
@@ -256,6 +264,8 @@ _UI: Final[Mapping[str, Mapping[str, str]]] = {
         "later": "Später",
         "nothing": "Gerade gibt es nichts Bemerkenswertes.",
         "digest_nothing": "Nichts Neues, alles in Ordnung.",
+        "resolved_title": "Entwarnung",
+        "resolved": "{subject}: wieder in Ordnung.",
         "digest_shadow": "Schattenmodus ist an: Befunde werden noch nicht gesendet.",
         "open_intro": "Offene Befunde:",
     },

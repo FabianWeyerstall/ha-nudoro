@@ -192,13 +192,34 @@ async def test_later_reminds_again(
     assert pushes_of_this_finding() == 2
 
 
-async def test_closing_removes_the_push(
+async def test_closing_sends_an_all_clear(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory, phone: list[ServiceCall]
 ) -> None:
-    """When the door closes, the notification disappears from the phone."""
+    """When the door closes, the warning on the phone turns into an all-clear."""
     freezer.move_to(MIDDAY)
     leave_door_open(hass)
     await setup_nudoro(hass)
+    tag = phone[0].data["data"]["tag"]
+
+    hass.states.async_set(DOOR, "off", {"device_class": "door"})
+    freezer.tick(timedelta(seconds=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    last = phone[-1].data
+    assert last["title"] == "All clear"
+    assert last["message"] == "Front door: back to normal."
+    assert last["data"]["tag"] == tag  # replaces the warning
+    assert last["data"]["push"] == {"interruption-level": "passive"}
+    assert "actions" not in last["data"]
+
+
+async def test_closing_removes_the_push_without_all_clear(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, phone: list[ServiceCall]
+) -> None:
+    """With the all-clear switched off, the notification just disappears."""
+    freezer.move_to(MIDDAY)
+    leave_door_open(hass)
+    await setup_nudoro(hass, all_clear=False)
     tag = phone[0].data["data"]["tag"]
 
     hass.states.async_set(DOOR, "off", {"device_class": "door"})
