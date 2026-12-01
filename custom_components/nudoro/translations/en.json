@@ -107,7 +107,8 @@
         "heating_window": "Heating with the window open (same area)",
         "heating_ineffective": "Heating runs, room does not warm up",
         "safety_alarm": "Safety alarm (water, smoke, gas, CO, heat)",
-        "motion_away": "Motion while nobody is home"
+        "motion_away": "Motion while nobody is home",
+        "cooling_continuous": "Fridge or freezer cooling non-stop"
       }
     },
     "categories": {

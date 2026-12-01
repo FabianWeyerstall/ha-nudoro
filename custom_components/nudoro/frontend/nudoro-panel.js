@@ -78,6 +78,7 @@ const STRINGS = {
     cov_thermostats: "thermostats",
     cov_appliances: "appliances (done)",
     cov_daily_runs: "daily runs",
+    cov_cooling: "fridges and freezers",
     outdoorFound: "Outdoor thermometer:",
     outdoorMissing: "No outdoor thermometer found. Put the label nudoro_outdoor on one for weather-adjusted checks.",
     weatherSensitive: "Follow the weather:",
@@ -158,6 +159,7 @@ const STRINGS = {
     cov_thermostats: "Thermostate",
     cov_appliances: "Geräte mit „fertig“",
     cov_daily_runs: "tägliche Läufe",
+    cov_cooling: "Kühl- und Gefriergeräte",
     outdoorFound: "Außenthermometer:",
     outdoorMissing: "Kein Außenthermometer gefunden. Mit dem Label nudoro_outdoor an einem Sensor werden Verbräuche wetterbereinigt geprüft.",
     weatherSensitive: "Folgen dem Wetter:",
@@ -219,6 +221,7 @@ const DETECTORS = {
     heating_ineffective: ["Heating without effect", "A thermostat heats for 2 h and the room does not get warmer"],
     safety_alarm: ["Safety alarm", "Water, smoke, gas, carbon monoxide or heat sensor on – always critical"],
     motion_away: ["Motion while away", "Indoor motion while every person is away"],
+    cooling_continuous: ["Cooling non-stop", "Fridge or freezer compressor runs three times as long as usual"],
   },
   de: {
     window_rain: ["Fenster und Regen", "Fenster offen, Regen im Anmarsch"],
@@ -237,6 +240,7 @@ const DETECTORS = {
     heating_ineffective: ["Heizung ohne Wirkung", "Thermostat heizt seit 2 h, der Raum wird nicht wärmer"],
     safety_alarm: ["Sicherheitsalarm", "Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an – immer kritisch"],
     motion_away: ["Bewegung bei Abwesenheit", "Bewegung im Haus, während alle weg sind"],
+    cooling_continuous: ["Kühlt ohne Pause", "Kompressor von Kühl- oder Gefriergerät läuft dreimal so lang wie sonst"],
   },
 };
 
@@ -278,6 +282,7 @@ const REASONS = {
       `${d.entity}: last 7 days less than usual for this weather (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     safety_alarm: (d) => `Alarm: ${d.entity} (${({ moisture: "water", carbon_monoxide: "carbon monoxide" })[d.kind] || d.kind})`,
     motion_away: (d) => `Nobody is home, but ${d.entity} saw motion`,
+    cooling_continuous: (d) => `${d.entity} has been cooling non-stop for ${d.minutes} min`,
     heating_window: (d) => `${d.area}: heating while ${d.window} has been open for ${d.minutes} min`,
     heating_ineffective: (d) =>
       `${d.entity}: heating for ${d.hours} h, but the room stays at ${num(d.current, "en")} °C`,
@@ -315,6 +320,7 @@ const REASONS = {
     safety_alarm: (d) =>
       `Alarm: ${d.entity} (${({ moisture: "Wasser", smoke: "Rauch", gas: "Gas", carbon_monoxide: "Kohlenmonoxid", heat: "Hitze", safety: "Sicherheit" })[d.kind] || d.kind})`,
     motion_away: (d) => `Niemand ist zu Hause, aber ${d.entity} meldet Bewegung`,
+    cooling_continuous: (d) => `${d.entity} kühlt seit ${d.minutes} min ohne Pause, Tür offen?`,
     heating_window: (d) => `${d.area}: Heizung läuft, ${d.window} ist seit ${d.minutes} min offen`,
     heating_ineffective: (d) =>
       `${d.entity}: Heizung läuft seit ${d.hours} h, der Raum bleibt bei ${num(d.current, "de")} °C`,
@@ -697,7 +703,7 @@ class NudoroPanel extends HTMLElement {
     if (!cov) {
       return "";
     }
-    const keys = ["alarms", "motion", "openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "daily_runs"];
+    const keys = ["alarms", "motion", "openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "cooling", "daily_runs"];
     const items = keys
       .filter((k) => cov[k])
       .map((k) => `<span class="cov"><b>${cov[k]}</b> ${escapeHtml(this._t(`cov_${k}`))}</span>`)
