@@ -211,6 +211,7 @@ class TestEngine:
             "baseline",
             "appliance_done",
             "expected_run_missing",
+            "stale",
         }
 
 
@@ -298,3 +299,24 @@ class TestFeedback:
         assert again is not None
         assert again.feedback is FeedbackKind.HELPFUL
         assert again.acknowledged_at == NOW
+
+
+def test_ratings_change_the_next_score() -> None:
+    """A window rated annoying twice scores lower the next time it opens."""
+    store = FindingStore()
+    engine = Engine(store, shadow_mode=False, novelty_window=timedelta(0))
+    detectors = build_detectors(["nobody_home_open"])
+    away = entity("person.a", "not_home")
+
+    def open_and_close(at):
+        door = entity("binary_sensor.door", "on", device_class="door", now=at)
+        [finding] = engine.run(snapshot(door, away, now=at), detectors).new
+        engine.run(snapshot(away, now=at + timedelta(minutes=1)), detectors)
+        return finding
+
+    first = open_and_close(NOW)
+    for day in (1, 2):
+        rated = open_and_close(NOW + timedelta(days=day))
+        store.set_feedback(rated.uid, FeedbackKind.ANNOYING, NOW + timedelta(days=day))
+    later = open_and_close(NOW + timedelta(days=3))
+    assert later.score < first.score * 0.6

@@ -127,13 +127,28 @@ async def test_old_entries_get_the_baseline_detector(hass: HomeAssistant) -> Non
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    assert entry.minor_version == 2
+    assert entry.minor_version == 3
     assert entry.options[CONF_DETECTORS] == [
         "battery_low",
         "baseline",
         "appliance_done",
         "expected_run_missing",
+        "stale",
     ]
+
+
+async def test_entries_from_0_4_get_only_the_newer_detectors(
+    hass: HomeAssistant,
+) -> None:
+    """A detector the user switched off in 0.4 stays off."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        options={CONF_SHADOW_MODE: True, CONF_DETECTORS: ["battery_low"]},
+        minor_version=2,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.options[CONF_DETECTORS] == ["battery_low", "stale"]
 
 
 async def test_add_and_edit_recipient(hass: HomeAssistant) -> None:

@@ -170,3 +170,54 @@ class UnavailableDetector:
                 )
             )
         return findings
+
+
+# Radio sensors that measure something always in motion. When one of them
+# sends nothing for hours yet stays "available", it is usually stuck.
+_STALE_CLASSES: Final = frozenset({"temperature", "humidity"})
+
+
+@dataclass
+class StaleDetector:
+    """Reports battery sensors that stay available but stop sending values.
+
+    Many radio sensors keep their last value when they lose the connection,
+    so Home Assistant never shows them as unavailable. Only temperature and
+    humidity sensors on battery devices are watched: they report regularly,
+    even when the value does not change.
+    """
+
+    id: str = "stale"
+    after: timedelta = timedelta(hours=12)
+
+    def evaluate(
+        self, snapshot: HouseSnapshot, open_keys: frozenset[str]
+    ) -> list[Finding]:
+        """Return a finding for every stuck sensor."""
+        findings: list[Finding] = []
+        for entity in snapshot.relevant(["sensor"], _STALE_CLASSES):
+            if entity.state_class != "measurement" or not entity.available:
+                continue
+            silent = entity.silent_for(snapshot.now)
+            if silent < self.after:
+                continue
+            if not any(
+                other.device_class == "battery"
+                for other in snapshot.device_entities(entity.device_id)
+            ):
+                continue
+            hours = int(silent.total_seconds() // 3600)
+            findings.append(
+                entity_finding(
+                    self.id,
+                    entity,
+                    category=Category.DEVICE_HEALTH,
+                    reason=f"{entity.owner_name} has sent no new value for {hours} h",
+                    reason_data={"hours": hours},
+                    urgency=0.2,
+                    importance=0.4,
+                    detected_at=snapshot.now,
+                    name=entity.owner_name,
+                )
+            )
+        return findings

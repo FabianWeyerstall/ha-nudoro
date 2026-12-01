@@ -149,3 +149,63 @@ class TestExpectedRunMissing:
             labels=frozenset({DAILY_RUN_LABEL}),
         )
         assert detector.evaluate(snapshot(running), frozenset()) == []
+
+
+class TestStale:
+    def sensor(self, silent: timedelta, **kwargs):
+        from custom_components.nudoro.core.snapshot import (
+            EntitySnapshot,
+        )
+
+        defaults = {
+            "entity_id": "sensor.bad_temperatur",
+            "state": "21.5",
+            "last_changed": NOW - timedelta(days=3),
+            "last_reported": NOW - silent,
+            "name": "Bad Temperatur",
+            "device_class": "temperature",
+            "state_class": "measurement",
+            "device_id": "dev",
+            "device_name": "Bad Thermometer",
+        }
+        defaults.update(kwargs)
+        return EntitySnapshot(**defaults)
+
+    def battery(self):
+        return entity(
+            "sensor.bad_battery", "80", device_class="battery", device_id="dev"
+        )
+
+    def test_stuck_battery_sensor(self) -> None:
+        from custom_components.nudoro.core.detectors.device_health import (
+            StaleDetector,
+        )
+
+        detector = StaleDetector()
+        [finding] = detector.evaluate(
+            snapshot(self.sensor(timedelta(hours=13)), self.battery()), frozenset()
+        )
+        assert finding.reason_key == "stale"
+        assert finding.reason_data == {"entity": "Bad Thermometer", "hours": 13}
+
+    def test_quiet_cases(self) -> None:
+        from custom_components.nudoro.core.detectors.device_health import (
+            StaleDetector,
+        )
+
+        detector = StaleDetector()
+        cases = [
+            # Reported recently, although the value did not change.
+            snapshot(self.sensor(timedelta(hours=1)), self.battery()),
+            # Mains powered: no battery entity on the device.
+            snapshot(self.sensor(timedelta(hours=20))),
+            # Unavailable is the other detector's job.
+            snapshot(
+                self.sensor(timedelta(hours=20), state="unavailable"), self.battery()
+            ),
+            snapshot(
+                self.sensor(timedelta(hours=20), device_class="power"), self.battery()
+            ),
+        ]
+        for case in cases:
+            assert detector.evaluate(case, frozenset()) == []

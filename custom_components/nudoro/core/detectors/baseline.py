@@ -5,12 +5,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-from ..baseline import BaselineReading, Deviation, daily_deviation, hourly_deviation
+from ..baseline import (
+    BaselineReading,
+    Deviation,
+    daily_deviation,
+    hourly_deviation,
+    night_deviation,
+)
 from ..models import Category, Finding
 from ..snapshot import HouseSnapshot
 
 DETECTOR_ID: Final = "baseline"
 _CONSUMPTION_CLASSES: Final = frozenset({"power", "energy", "gas", "water"})
+# Base load only makes sense for electricity.
+_BASE_LOAD_CLASSES: Final = frozenset({"power", "energy"})
 
 
 def _rounded(value: float) -> float:
@@ -75,6 +83,22 @@ class BaselineDetector:
             )
             if day is not None:
                 scored.append((day.z, self._finding(snapshot, reading, day, day_key)))
+            entity = snapshot.get(reading.entity_id)
+            if entity is None or entity.device_class not in _BASE_LOAD_CLASSES:
+                continue
+            night_key = f"{self.id}_night:{reading.entity_id}"
+            night = night_deviation(
+                reading,
+                snapshot.now,
+                snapshot.timezone,
+                threshold=self.day_threshold_close
+                if night_key in open_keys
+                else self.day_threshold,
+            )
+            if night is not None:
+                scored.append(
+                    (night.z, self._finding(snapshot, reading, night, night_key))
+                )
         scored.sort(key=lambda item: item[0], reverse=True)
         kept = scored[: self.max_findings]
         # Findings that are already open stay open even if stronger ones
@@ -96,14 +120,22 @@ class BaselineDetector:
     ) -> Finding:
         entity = snapshot.get(reading.entity_id)
         name = entity.display_name if entity else reading.entity_id
-        daily = deviation.hours == 0
+        daily = deviation.kind != "hours"
         high = deviation.direction > 0
         unit = reading.unit or ""
         consumption = entity is not None and entity.device_class in _CONSUMPTION_CLASSES
         category = Category.ENERGY if consumption else Category.HOUSEHOLD
         start = self.day_threshold if daily else self.threshold
         strength = min(max(deviation.z - start, 0.0), 4.0) / 4.0
-        if daily:
+        if deviation.kind == "night":
+            reason = (
+                f"{name}: base load last night higher than usual "
+                f"({_rounded(deviation.value)} {unit} instead of about "
+                f"{_rounded(deviation.expected)} {unit})"
+            )
+            reason_key = "baseline_night_high"
+            urgency = 0.2 + 0.15 * strength
+        elif daily:
             reason = (
                 f"{name}: yesterday {'well above' if high else 'well below'} normal "
                 f"({_rounded(deviation.value)} {unit} instead of about "
