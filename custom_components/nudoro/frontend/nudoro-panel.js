@@ -204,7 +204,7 @@ const STRINGS = {
     noRecipientPill: "Live, but no recipient",
     addRecipient: "Add recipient",
     statWeek: "in 7 days",
-    statUnrated: "unrated",
+    statUnrated: "to rate",
     statDetectors: "detectors on",
     tabOpen: "Open",
     tabLog: "History",
@@ -212,6 +212,15 @@ const STRINGS = {
     tabDetectors: "Detectors",
     helpful: "Helpful",
     annoying: "Annoying",
+    rateQuestion: "Should Nudoro tell you things like this?",
+    rateQuestionShadow: "Should Nudoro have told you this?",
+    rateHint: "Your answer decides what reaches you next time.",
+    rateYes: "Yes, helpful",
+    rateNo: "No, annoying",
+    ratedHelpful: "Helpful: Nudoro rates things like this higher from now on.",
+    ratedAnnoying: "Annoying: Nudoro rates things like this lower from now on, rather the daily brief than a push.",
+    ratedAnnoyingCritical: "Annoying: noted. Critical alarms still always come through.",
+    change: "Change",
     acknowledge: "Got it",
     later: "Later",
     restore: "Show again",
@@ -352,7 +361,7 @@ const STRINGS = {
     noRecipientPill: "Live, aber ohne Empfänger",
     addRecipient: "Empfänger hinzufügen",
     statWeek: "in 7 Tagen",
-    statUnrated: "unbewertet",
+    statUnrated: "zu bewerten",
     statDetectors: "Detektoren an",
     tabOpen: "Offen",
     tabLog: "Verlauf",
@@ -360,6 +369,15 @@ const STRINGS = {
     tabDetectors: "Detektoren",
     helpful: "Hilfreich",
     annoying: "Nervt",
+    rateQuestion: "Soll Nudoro dir so etwas melden?",
+    rateQuestionShadow: "Hätte Nudoro dir das melden sollen?",
+    rateHint: "Deine Antwort entscheidet, was künftig bei dir ankommt.",
+    rateYes: "Ja, hilfreich",
+    rateNo: "Nein, nervt",
+    ratedHelpful: "Hilfreich: Nudoro stuft so etwas ab jetzt höher ein.",
+    ratedAnnoying: "Nervt: Nudoro stuft so etwas ab jetzt niedriger ein, eher Tagesbrief als Push.",
+    ratedAnnoyingCritical: "Nervt: vermerkt. Kritische Alarme kommen trotzdem immer durch.",
+    change: "Ändern",
     acknowledge: "Abhaken",
     later: "Später",
     restore: "Wieder anzeigen",
@@ -1146,10 +1164,6 @@ class NudoroPanel extends HTMLElement {
     } else if (mode === "hidden") {
       primary = `<button class="btn" data-action="restore" data-id="${uid}" ${busy}><ha-icon icon="mdi:eye-outline"></ha-icon>${this._e("restore")}</button>`;
     }
-    const rate = (value, icon, filled, key) => `
-      <button class="icon-btn ${f.feedback === value ? `rated ${value}` : ""}" data-action="rate" data-id="${uid}" data-value="${value}"
-        title="${this._e(key)}" aria-label="${this._e(key)}" aria-pressed="${f.feedback === value}" ${busy}>
-        <ha-icon icon="${f.feedback === value ? filled : icon}"></ha-icon></button>`;
     const target = (f.entity_ids || [])[0];
     const menuOpen = this._menu === f.uid;
     const asking = this._confirmIgnore === f.uid;
@@ -1186,12 +1200,34 @@ class NudoroPanel extends HTMLElement {
         <div class="actions">
           <div class="primary-actions">${primary}</div>
           <div class="secondary-actions">
-            ${rate("helpful", "mdi:thumb-up-outline", "mdi:thumb-up", "helpful")}
-            ${rate("annoying", "mdi:thumb-down-outline", "mdi:thumb-down", "annoying")}
             ${more}
           </div>
         </div>
+        ${this._renderRating(f, uid, busy)}
       </article>`;
+  }
+
+  _renderRating(f, uid, busy) {
+    if (f.feedback) {
+      const helpful = f.feedback === "helpful";
+      const critical = f.severity === "critical";
+      const text = helpful ? "ratedHelpful" : critical ? "ratedAnnoyingCritical" : "ratedAnnoying";
+      return `
+        <div class="rating done ${f.feedback}">
+          <ha-icon icon="${helpful ? "mdi:thumb-up" : "mdi:thumb-down"}"></ha-icon>
+          <span>${this._e(text)}</span>
+          <button class="link inline" data-action="rate" data-id="${uid}" data-value="${f.feedback}" ${busy}>${this._e("change")}</button>
+        </div>`;
+    }
+    return `
+      <div class="rating ask">
+        <div class="rating-text"><b>${this._e(f.shadow ? "rateQuestionShadow" : "rateQuestion")}</b>
+          <span>${this._e("rateHint")}</span></div>
+        <div class="rating-buttons">
+          <button class="rate-btn yes" data-action="rate" data-id="${uid}" data-value="helpful" ${busy}><ha-icon icon="mdi:thumb-up-outline"></ha-icon>${this._e("rateYes")}</button>
+          <button class="rate-btn no" data-action="rate" data-id="${uid}" data-value="annoying" ${busy}><ha-icon icon="mdi:thumb-down-outline"></ha-icon>${this._e("rateNo")}</button>
+        </div>
+      </div>`;
   }
 
   _renderExplanation(f, tierLabel) {
@@ -1691,6 +1727,31 @@ const STYLES = `
     display: grid; place-items: center;
   }
   .icon-btn:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); color: var(--primary-text-color); }
+  .rating {
+    margin: 12px 0 0 52px; padding: 10px 12px; border-radius: 12px; font-size: 13px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .rating.ask { display: grid; gap: 10px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
+  .rating-text { display: grid; gap: 2px; }
+  .rating-text b { font-size: 14px; font-weight: 600; }
+  .rating-text span { color: var(--muted); }
+  .rating-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rate-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; border-radius: 999px;
+    font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; background: var(--surface);
+  }
+  .rate-btn ha-icon { --mdc-icon-size: 18px; }
+  .rate-btn.yes { color: #2f8a46; border: 1px solid color-mix(in srgb, #46a758 55%, transparent); }
+  .rate-btn.no { color: #d13438; border: 1px solid color-mix(in srgb, #e5484d 55%, transparent); }
+  .rate-btn.yes:hover { background: color-mix(in srgb, #46a758 12%, var(--surface)); }
+  .rate-btn.no:hover { background: color-mix(in srgb, #e5484d 12%, var(--surface)); }
+  .rating.done { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .rating.done span { flex: 1; }
+  .rating.done ha-icon { --mdc-icon-size: 18px; flex: none; }
+  .rating.done.helpful { background: color-mix(in srgb, #46a758 10%, transparent); }
+  .rating.done.helpful ha-icon { color: #46a758; }
+  .rating.done.annoying { background: color-mix(in srgb, #e5484d 9%, transparent); }
+  .rating.done.annoying ha-icon { color: #e5484d; }
   .icon-btn.rated.helpful { color: #46a758; background: color-mix(in srgb, #46a758 14%, transparent); }
   .icon-btn.rated.annoying { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
   .more { position: relative; }
@@ -1828,7 +1889,7 @@ const STYLES = `
     .finding { padding: 14px 12px 8px 16px; }
     .cat-icon { width: 34px; height: 34px; border-radius: 10px; }
     .cat-icon ha-icon { --mdc-icon-size: 18px; }
-    .importance, .explain { margin-left: 0; }
+    .importance, .explain, .rating { margin-left: 0; }
     .actions { padding-left: 0; }
     .part { grid-template-columns: 1fr auto; }
     .part-bar { grid-column: 1 / -1; grid-row: 2; }
