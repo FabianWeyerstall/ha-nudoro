@@ -138,9 +138,10 @@ The base is then scaled:
 
 - **Repeats**: the same situation again within 24 hours counts half the
   second time, a third the third time, and so on.
-- **Your ratings**: 👍 and 👎 for the same situation count most, those for the
-  whole detector a little. Two 👎 for the same window halve its importance,
-  one 👍 raises it by half. The factor stays between 0.4 and 1.6. Ratings
+- **Your ratings** (*Yes, helpful* / *No, annoying* in the panel, *Helpful*
+  / *Annoying* on the push) for the same situation count most, those for the
+  whole detector a little. Two "annoying" for the same window halve its importance,
+  one "helpful" raises it by half. The factor stays between 0.4 and 1.6. Ratings
   count for as long as findings are kept (30 days).
 - **Critical** findings (water, smoke, gas, CO) never drop below 80, whatever
   the ratings say.
@@ -188,8 +189,10 @@ work for those who prefer them, but nobody needs them.
 ## What you get in Home Assistant
 
 - **Nudoro panel** in the sidebar (admins): a summary at the top ("All calm"
-  or what needs attention), open findings with *Got it*, *Later*, 👍, 👎 and
-  *Ignore this device*, plus a button per device that opens Home Assistant's
+  or what needs attention), open findings with *Got it*, *Later* and
+  *Ignore this device*, the question **"Should Nudoro tell you things like
+  this?"** (*Yes, helpful* / *No, annoying*: the answer is how Nudoro learns
+  what to push and what to keep quiet), plus a button per device that opens Home Assistant's
   own dialog with its values, history and settings (rename it there); the
   history of the last seven days by day; hidden
   findings; the automatic overview with the outdoor thermometer to confirm;
@@ -383,9 +386,10 @@ Danach wird skaliert:
 
 - **Wiederholung**: Dieselbe Situation innerhalb von 24 Stunden zählt beim
   zweiten Mal halb, beim dritten Mal ein Drittel und so weiter.
-- **Deine Bewertungen**: 👍 und 👎 für dieselbe Situation zählen am meisten,
-  die für den ganzen Detektor ein wenig. Zweimal 👎 für dasselbe Fenster
-  halbieren die Wichtigkeit, einmal 👍 hebt sie um die Hälfte. Der Faktor
+- **Deine Bewertungen** (*Ja, hilfreich* / *Nein, nervt* im Panel,
+  *Hilfreich* / *Nervt* am Push) für dieselbe Situation zählen am meisten,
+  die für den ganzen Detektor ein wenig. Zweimal „nervt“ für dasselbe Fenster
+  halbieren die Wichtigkeit, einmal „hilfreich“ hebt sie um die Hälfte. Der Faktor
   bleibt zwischen 0,4 und 1,6. Bewertungen zählen, solange die Befunde
   aufbewahrt werden (30 Tage).
 - **Kritische** Befunde (Wasser, Rauch, Gas, CO) fallen nie unter 80, egal
@@ -439,7 +443,9 @@ funktionieren weiter, gebraucht werden sie nicht.
 
 - **Nudoro-Panel** in der Seitenleiste (Admins): oben eine Zusammenfassung
   („Alles ruhig“ oder was Aufmerksamkeit braucht), offene Befunde mit
-  *Abhaken*, *Später*, 👍, 👎 und *Dieses Gerät ignorieren*, dazu je Gerät
+  *Abhaken*, *Später* und *Dieses Gerät ignorieren*, die Frage **„Soll Nudoro
+  dir so etwas melden?“** (*Ja, hilfreich* / *Nein, nervt*: daraus lernt
+  Nudoro, was es pusht und was es für sich behält), dazu je Gerät
   ein Knopf, der den Home-Assistant-Dialog mit Werten, Verlauf und
   Einstellungen öffnet (dort lässt es sich auch umbenennen); der Verlauf der
   letzten 7 Tage nach Tagen; ausgeblendete Befunde; die automatische Übersicht
