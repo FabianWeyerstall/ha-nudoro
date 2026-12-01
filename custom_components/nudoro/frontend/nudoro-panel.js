@@ -66,6 +66,20 @@ const STRINGS = {
     baselineLearning: "still learning",
     baselineNoRecorder: "Needs the recorder with long-term statistics.",
     addRecipient: "Add recipient",
+    coverageTitle: "Watched automatically",
+    coverageText: "No labels or rules needed. Nudoro found in your home:",
+    cov_openings: "windows, doors and gates",
+    cov_batteries: "batteries",
+    cov_availability: "devices checked for silence",
+    cov_consumption: "consumption sensors with normal values",
+    cov_climate: "indoor climate sensors with normal values",
+    cov_thermostats: "thermostats",
+    cov_appliances: "appliances (done)",
+    cov_daily_runs: "daily runs",
+    outdoorFound: "Outdoor thermometer:",
+    outdoorMissing: "No outdoor thermometer found. Put the label nudoro_outdoor on one for weather-adjusted checks.",
+    weatherSensitive: "Follow the weather:",
+    thermostatsNoArea: "thermostats without an area: assign areas so open windows can be matched",
   },
   de: {
     title: "Nudoro",
@@ -130,6 +144,20 @@ const STRINGS = {
     baselineLearning: "lernen noch",
     baselineNoRecorder: "Braucht den Recorder mit Langzeitstatistik.",
     addRecipient: "Empfänger hinzufügen",
+    coverageTitle: "Automatisch beobachtet",
+    coverageText: "Ohne Labels und Regeln. Das hat Nudoro bei dir gefunden:",
+    cov_openings: "Fenster, Türen und Tore",
+    cov_batteries: "Batterien",
+    cov_availability: "Geräte, die sich melden müssen",
+    cov_consumption: "Verbrauchssensoren mit Normalwerten",
+    cov_climate: "Raumklima-Sensoren mit Normalwerten",
+    cov_thermostats: "Thermostate",
+    cov_appliances: "Geräte mit „fertig“",
+    cov_daily_runs: "tägliche Läufe",
+    outdoorFound: "Außenthermometer:",
+    outdoorMissing: "Kein Außenthermometer gefunden. Mit dem Label nudoro_outdoor an einem Sensor werden Verbräuche wetterbereinigt geprüft.",
+    weatherSensitive: "Folgen dem Wetter:",
+    thermostatsNoArea: "Thermostate ohne Bereich: Bereiche zuweisen, damit offene Fenster zugeordnet werden",
   },
 };
 
@@ -178,7 +206,7 @@ const DETECTORS = {
     unavailable: ["Not reporting", "Watched devices silent for 6 h"],
     baseline: [
       "Far from normal",
-      "Consumption and labelled sensors: 3 h in a row or a whole day far off their usual values",
+      "Consumption and indoor climate: 3 h, a day, a week or the night base load far off the usual",
     ],
     appliance_done: ["Appliance done", "Washing machine, dryer or dishwasher finished (power sensor)"],
     expected_run_missing: ["Daily run missing", "Entities labelled nudoro_daily_run that stayed off for 26 h"],
@@ -194,7 +222,7 @@ const DETECTORS = {
     unavailable: ["Meldet sich nicht", "Überwachte Geräte seit 6 h still"],
     baseline: [
       "Abweichung vom Normalwert",
-      "Verbrauch und markierte Sensoren: 3 h am Stück oder ein ganzer Tag weit weg vom Üblichen",
+      "Verbrauch und Raumklima: 3 h, ein Tag, eine Woche oder die Grundlast nachts weit weg vom Üblichen",
     ],
     appliance_done: ["Gerät fertig", "Waschmaschine, Trockner oder Spülmaschine ist durch (Leistungssensor)"],
     expected_run_missing: ["Täglicher Lauf blieb aus", "Mit nudoro_daily_run markiert und seit 26 h aus"],
@@ -648,8 +676,36 @@ class NudoroPanel extends HTMLElement {
           </div>`;
       })
       .join("");
-    return `${cards}<button class="link" data-action="options">${escapeHtml(this._t("editDetectors"))}</button>
+    return `${this._renderCoverage(data.coverage)}${cards}<button class="link" data-action="options">${escapeHtml(this._t("editDetectors"))}</button>
       ${this._renderDelivery(data)}`;
+  }
+
+  _renderCoverage(cov) {
+    if (!cov) {
+      return "";
+    }
+    const keys = ["openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "daily_runs"];
+    const items = keys
+      .filter((k) => cov[k])
+      .map((k) => `<span class="cov"><b>${cov[k]}</b> ${escapeHtml(this._t(`cov_${k}`))}</span>`)
+      .join("");
+    const notes = [];
+    notes.push(
+      cov.outdoor
+        ? `${escapeHtml(this._t("outdoorFound"))} <b>${escapeHtml(cov.outdoor)}</b>`
+        : escapeHtml(this._t("outdoorMissing")),
+    );
+    if (cov.weather_sensitive?.length) {
+      notes.push(`${escapeHtml(this._t("weatherSensitive"))} ${escapeHtml(cov.weather_sensitive.join(", "))}`);
+    }
+    const noArea = cov.thermostats - cov.thermostats_with_area;
+    if (noArea > 0) {
+      notes.push(`${noArea} ${escapeHtml(this._t("thermostatsNoArea"))}`);
+    }
+    return `<div class="card coverage"><div class="card-title">${escapeHtml(this._t("coverageTitle"))}</div>
+      <div class="meta">${escapeHtml(this._t("coverageText"))}</div>
+      <div class="covs">${items}</div>
+      ${notes.map((n) => `<div class="meta">${n}</div>`).join("")}</div>`;
   }
 
   _renderBaseline(baseline) {
@@ -741,6 +797,10 @@ const STYLES = `
   .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
   .row .grow { flex: 1; }
   .facts { margin-top: 8px; }
+  .coverage .card-title { font-weight: 500; margin-bottom: 4px; }
+  .covs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; }
+  .cov { font-size: 14px; }
+  .coverage .meta { margin-top: 4px; }
   .link.inline { padding: 4px 0; margin: 0; }
   .subtitle { font-size: 13px; opacity: 0.8; margin-left: 8px; }
   .icon-button {

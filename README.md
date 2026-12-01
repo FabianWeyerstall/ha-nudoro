@@ -69,10 +69,12 @@ How findings reach people:
 | Nobody home | Everybody away while a window, door or garage door is open | Security |
 | Battery low | A replaceable battery below 15 %, or a low-battery flag, one finding per device | Device health |
 | Not reporting | A contact, leak, smoke, gas, temperature or humidity sensor, cover or lock unavailable for 6 h | Device health |
-| Far from normal | A consumption sensor three hours in a row, or a whole day, far off its usual values for that weekday type and hour; for electricity also a base load (lowest night hour) clearly above usual | Energy / household |
+| Far from normal | Consumption or indoor climate three hours in a row, or a whole day, far off its usual values for that weekday type and hour; for electricity also a base load (lowest night hour) clearly above usual; for meters the last week against earlier years or against the weather | Energy / comfort |
 | Appliance done | A washing machine, dryer or dishwasher has finished (power sensor with such a name, or the label `nudoro_appliance`) | Household |
 | Daily run missing | A switch or sensor labelled `nudoro_daily_run` (pool pump, circulation pump) stayed off for 26 h | Household |
 | Sensor stuck | A battery temperature or humidity sensor that stays available but sends no value for 12 h | Device health |
+| Heating, window open | A thermostat heats while a window in the same area has been open for 10 min | Energy |
+| Heating without effect | A thermostat has heated for 2 h, the room is still a degree below target and not warmer | Household |
 
 **Ratings count.** Every "helpful" or "annoying" changes how loud the same
 situation is next time: two "annoying" for the same window halve its score, so
@@ -87,9 +89,17 @@ past barely move it. If your home has that history, there is no learning
 phase; new sensors are judged after a week. Profiles are rebuilt every night,
 recent hours are read a few minutes after each hour. Power, energy, gas and
 water sensors are watched by default, except generation, feed-in and storage
-(PV, inverters, batteries, grid export, wallboxes). Put the label
-**`nudoro_baseline`** on any other sensor with statistics, such as a freezer
-thermometer, to watch it too. Small absolute changes never count (for example
+(PV, inverters, batteries, grid export, wallboxes), and so are indoor
+temperature, humidity and CO2 (outdoor, weather and device-internal sensors
+stay out). Put the label **`nudoro_baseline`** on any other sensor with
+statistics to watch it too.
+
+**Seasons and weather.** For meters Nudoro also reads daily values from up to
+four earlier years and compares the last seven days with the same time of
+year. It looks for your outdoor thermometer by itself (or the one labelled
+`nudoro_outdoor`) and checks which meters follow the cold. For those, the
+weekly check compares the use with what the weather of that week explains, so
+a cold week is not a fault, but a mild week with a high heating bill is. Small absolute changes never count (for example
 less than 30 W or 2 °C).
 
 Batteries that get charged rather than replaced are left out: phones and
@@ -183,7 +193,15 @@ Normalwert (auch eine gestiegene nächtliche Grundlast), Gerät fertig
 `nudoro_appliance`), täglicher Lauf blieb aus (Label `nudoro_daily_run`, etwa an
 der Poolpumpe) und Sensor hängt (Batterie-Thermometer, das 12 h nichts sendet).
 Bewertungen wirken: Zweimal „nervt“ für dieselbe Situation halbiert ihre
-Punkte, sie landet dann im Tagesbrief statt als Push. Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
+Punkte, sie landet dann im Tagesbrief statt als Push.
+
+Ohne Einrichtung kommen dazu: Normalwerte für Raumtemperatur, Feuchte und CO₂
+(Außen- und Wettersensoren bleiben draußen), Heizen bei offenem Fenster im
+selben Bereich, Heizung ohne Wirkung, und für Zähler der Wochenvergleich mit
+den Vorjahren. Nudoro sucht sich das Außenthermometer selbst und erkennt,
+welche Zähler dem Wetter folgen; für die zählt, ob der Verbrauch zum Wetter
+der Woche passt. Im Panel zeigt „Automatisch beobachtet“, was Nudoro gefunden
+hat. Das Label `nudoro_ignore` blendet Entitäten oder Geräte aus.
 Die Sensoren „Offene Befunde“ und „Schattenprotokoll“ zeigen, was Nudoro
 gemeldet hätte.
 
