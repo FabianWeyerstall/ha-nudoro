@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+import hashlib
 from typing import Any
 
 
@@ -110,6 +111,11 @@ class Finding:
     acknowledged_at: datetime | None = None
     # "Later": hidden until this time.
     snoozed_until: datetime | None = None
+    # Recipients who got the finding as a push, and when the first one did.
+    delivered_to: tuple[str, ...] = ()
+    delivered_at: datetime | None = None
+    # Recipients who got the finding in a daily brief.
+    digested_to: tuple[str, ...] = ()
     detected_at: datetime = field(default_factory=utcnow)
     history: list[tuple[datetime, FindingStatus]] = field(default_factory=list)
 
@@ -130,6 +136,11 @@ class Finding:
     def uid(self) -> str:
         """Return an ID unique across all findings, also for repeats of a key."""
         return f"{self.key}@{self.detected_at.isoformat()}"
+
+    @property
+    def token(self) -> str:
+        """Return a short, stable ID for notification buttons and tags."""
+        return hashlib.sha1(self.uid.encode(), usedforsecurity=False).hexdigest()[:12]
 
     def is_hidden(self, now: datetime) -> bool:
         """Return whether a person put the finding aside for now."""

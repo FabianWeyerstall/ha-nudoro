@@ -7,7 +7,9 @@ from types import MappingProxyType
 from typing import Final
 
 from .base import Detector
+from .baseline import BaselineDetector
 from .device_health import BatteryLowDetector, UnavailableDetector
+from .household import ApplianceDoneDetector, ExpectedRunMissingDetector
 from .openings import NobodyHomeOpenDetector, OpenTooLongDetector, WindowRainDetector
 
 _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
@@ -17,6 +19,9 @@ _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
         "nobody_home_open": NobodyHomeOpenDetector,
         "battery_low": BatteryLowDetector,
         "unavailable": UnavailableDetector,
+        "baseline": BaselineDetector,
+        "appliance_done": ApplianceDoneDetector,
+        "expected_run_missing": ExpectedRunMissingDetector,
     }
 )
 
