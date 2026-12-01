@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from ..models import Category, Finding
-from ..snapshot import IGNORE_LABEL, EntitySnapshot, HouseSnapshot
+from ..snapshot import EntitySnapshot, HouseSnapshot, is_excluded
 from .base import entity_finding
 from .openings import open_openings
 
@@ -49,7 +49,7 @@ def thermostats(snapshot: HouseSnapshot) -> list[EntitySnapshot]:
         entity
         for entity in snapshot.entities
         if entity.domain == "climate"
-        and IGNORE_LABEL not in entity.labels
+        and not is_excluded(entity, "thermostats")
         and entity.available
     ]
 

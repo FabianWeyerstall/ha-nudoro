@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
+from datetime import timedelta
 from types import MappingProxyType
 from typing import Final
 
@@ -15,7 +16,12 @@ from .household import (
     CoolingContinuousDetector,
     ExpectedRunMissingDetector,
 )
-from .openings import NobodyHomeOpenDetector, OpenTooLongDetector, WindowRainDetector
+from .openings import (
+    NobodyHomeOpenDetector,
+    OpenTooLongDetector,
+    WindowRainDetector,
+    _default_open_limits,
+)
 from .security import MotionWhileAwayDetector, SafetyAlarmDetector
 
 _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
@@ -41,11 +47,33 @@ _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
 DETECTOR_IDS: Final = tuple(_FACTORIES)
 
 
-def build_detectors(enabled: Iterable[str]) -> list[Detector]:
-    """Create the enabled detectors with their default settings."""
+def build_detectors(
+    enabled: Iterable[str], wait_minutes: Mapping[str, int] | None = None
+) -> list[Detector]:
+    """Create the enabled detectors.
+
+    ``wait_minutes`` says how long a window, door or garage door may stay
+    open (``window``, ``door``, ``garage``) and how long a window may be open
+    while the heating runs (``heating_window``) before Nudoro says so.
+    """
     wanted = set(enabled)
+    waits = wait_minutes or {}
+    special: dict[str, Callable[[], Detector]] = {}
+    if any(kind in waits for kind in ("window", "door", "garage")):
+        limits = {
+            kind: timedelta(minutes=waits[kind])
+            for kind in ("window", "door", "garage")
+            if kind in waits
+        }
+        special["open_too_long"] = lambda: OpenTooLongDetector(
+            limits=MappingProxyType({**_default_open_limits(), **limits})
+        )
+    if "heating_window" in waits:
+        special["heating_window"] = lambda: HeatingWindowDetector(
+            open_for=timedelta(minutes=waits["heating_window"])
+        )
     return [
-        factory()
+        special.get(detector_id, factory)()
         for detector_id, factory in _FACTORIES.items()
         if detector_id in wanted
     ]
