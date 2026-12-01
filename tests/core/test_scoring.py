@@ -97,3 +97,16 @@ def test_feedback_factor_range(factor: float) -> None:
     """The learned factor stays between 0 and 2."""
     with pytest.raises(ValueError):
         ScoringContext(feedback_factor=factor)
+
+
+class TestFeedbackFactor:
+    def test_neutral_and_direction(self) -> None:
+        from custom_components.nudoro.core.scoring import (
+            feedback_factor,
+        )
+
+        assert feedback_factor((0, 0), (0, 0)) == 1.0
+        assert feedback_factor((0, 2), (0, 2)) < 0.5
+        assert feedback_factor((1, 0), (1, 0)) > 1.5
+        assert feedback_factor((0, 20), (0, 50)) == 0.4
+        assert feedback_factor((20, 0), (50, 0)) == 1.6

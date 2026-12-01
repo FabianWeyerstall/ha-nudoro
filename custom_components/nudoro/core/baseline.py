@@ -33,6 +33,10 @@ MIN_HOURLY_SAMPLES: Final = 6
 MIN_DAILY_SAMPLES: Final = 4
 # A day counts only if most of its hours were recorded.
 MIN_HOURS_PER_DAY: Final = 20
+# The base load is the lowest hour between midnight and five in the morning,
+# when hardly anything runs on purpose.
+NIGHT_HOURS: Final = range(5)
+MIN_NIGHT_HOURS: Final = 4
 
 # 1.4826 * MAD estimates the standard deviation of normally spread data.
 _MAD_SCALE: Final = 1.4826
@@ -133,6 +137,8 @@ class Profile:
     hourly: Mapping[tuple[bool, int], Spread] = field(default_factory=dict, hash=False)
     # Keyed by weekend: the daily total (meters) or daily mean (measurements).
     daily: Mapping[bool, Spread] = field(default_factory=dict, hash=False)
+    # The usual base load: the lowest night hour of each night.
+    night: Spread | None = None
     first_seen: datetime | None = None
     last_seen: datetime | None = None
 
@@ -173,8 +179,10 @@ class Deviation:
     value: float
     # What would have been normal for the same hours or day.
     expected: float
-    # How many hours were off (0 for a daily deviation).
+    # How many hours were off (0 for a daily or night deviation).
     hours: int = 0
+    # "hours", "day" or "night".
+    kind: str = "hours"
 
 
 def material(unit: str | None) -> float:
@@ -219,6 +227,20 @@ def daily_values(
     return result
 
 
+def night_minima(values: Iterable[HourValue], tz: tzinfo) -> dict[date, float]:
+    """Return the lowest night hour of every night with enough recorded hours."""
+    by_night: dict[date, list[float]] = defaultdict(list)
+    for item in values:
+        local = item.start.astimezone(tz)
+        if local.hour in NIGHT_HOURS:
+            by_night[local.date()].append(item.value)
+    return {
+        night: min(hours)
+        for night, hours in by_night.items()
+        if len(hours) >= MIN_NIGHT_HOURS
+    }
+
+
 def build_profile(
     values: Iterable[HourValue],
     tz: tzinfo,
@@ -250,9 +272,14 @@ def build_profile(
         if len(day_values) >= MIN_DAILY_SAMPLES
         and (spread := spread_of(day_values, daily_floor)) is not None
     }
+    nights = list(night_minima(items, tz).values())
+    night = (
+        spread_of(nights, hourly_floor) if len(nights) >= MIN_DAILY_SAMPLES else None
+    )
     return Profile(
         hourly=hourly,
         daily=daily,
+        night=night,
         first_seen=items[0].start,
         last_seen=items[-1].start,
     )
@@ -340,6 +367,36 @@ def daily_deviation(
         z=abs(z),
         value=day_value,
         expected=spread.median,
+        kind="day",
+    )
+
+
+def night_deviation(
+    reading: BaselineReading,
+    now: datetime,
+    tz: tzinfo,
+    *,
+    threshold: float,
+) -> Deviation | None:
+    """Return a deviation if the last night's base load was clearly higher.
+
+    Only a rise counts: a lower base load is good news. Before six in the
+    morning the night is not over, so the night before is judged.
+    """
+    profile = reading.profile
+    spread = profile.night
+    if not profile.ready or spread is None:
+        return None
+    local = now.astimezone(tz)
+    night = local.date() if local.hour >= 6 else local.date() - timedelta(days=1)
+    value = night_minima(reading.recent, tz).get(night)
+    if value is None:
+        return None
+    z = spread.z(value)
+    if z < threshold or value - spread.median < material(reading.unit):
+        return None
+    return Deviation(
+        direction=1, z=z, value=value, expected=spread.median, kind="night"
     )
 
 

@@ -89,6 +89,7 @@ def build_snapshot(
                 platform=platform,
                 unit=state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
                 state_class=state.attributes.get("state_class"),
+                last_reported=state.last_reported,
             )
         )
     return HouseSnapshot(

@@ -38,6 +38,8 @@ class EntitySnapshot:
     unit: str | None = None
     # "measurement", "total" or "total_increasing" for sensors with statistics.
     state_class: str | None = None
+    # When the device last sent a value, even an unchanged one.
+    last_reported: datetime | None = None
 
     @property
     def domain(self) -> str:
@@ -74,6 +76,10 @@ class EntitySnapshot:
     def unchanged_for(self, now: datetime) -> timedelta:
         """Return how long the state has not changed."""
         return now - self.last_changed
+
+    def silent_for(self, now: datetime) -> timedelta:
+        """Return how long the device has not sent any value."""
+        return now - max(self.last_reported or self.last_changed, self.last_changed)
 
 
 @dataclass(frozen=True)
