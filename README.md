@@ -73,6 +73,8 @@ How findings reach people:
 | Appliance done | A washing machine, dryer or dishwasher has finished (power sensor with such a name, or the label `nudoro_appliance`) | Household |
 | Daily run missing | A switch or sensor labelled `nudoro_daily_run` (pool pump, circulation pump) stayed off for 26 h | Household |
 | Sensor stuck | A battery temperature or humidity sensor that stays available but sends no value for 12 h | Device health |
+| Safety alarm | A water, smoke, gas, carbon monoxide or heat sensor is on. Always critical | Security |
+| Motion while away | Indoor motion while every person is away (outdoor and camera sensors stay out) | Security |
 | Heating, window open | A thermostat heats while a window in the same area has been open for 10 min | Energy |
 | Heating without effect | A thermostat has heated for 2 h, the room is still a degree below target and not warmer | Household |
 
@@ -195,7 +197,8 @@ der Poolpumpe) und Sensor hängt (Batterie-Thermometer, das 12 h nichts sendet).
 Bewertungen wirken: Zweimal „nervt“ für dieselbe Situation halbiert ihre
 Punkte, sie landet dann im Tagesbrief statt als Push.
 
-Ohne Einrichtung kommen dazu: Normalwerte für Raumtemperatur, Feuchte und CO₂
+Ohne Einrichtung kommen dazu: Sicherheitsalarm (Wasser, Rauch, Gas, CO, Hitze –
+immer kritisch), Bewegung im Haus, während alle weg sind, Normalwerte für Raumtemperatur, Feuchte und CO₂
 (Außen- und Wettersensoren bleiben draußen), Heizen bei offenem Fenster im
 selben Bereich, Heizung ohne Wirkung, und für Zähler der Wochenvergleich mit
 den Vorjahren. Nudoro sucht sich das Außenthermometer selbst und erkennt,

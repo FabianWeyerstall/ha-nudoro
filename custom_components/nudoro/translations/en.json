@@ -105,7 +105,9 @@
         "expected_run_missing": "Daily run missing (label nudoro_daily_run)",
         "stale": "Sensor stuck (battery temperature or humidity sensor sends nothing for 12 h)",
         "heating_window": "Heating with the window open (same area)",
-        "heating_ineffective": "Heating runs, room does not warm up"
+        "heating_ineffective": "Heating runs, room does not warm up",
+        "safety_alarm": "Safety alarm (water, smoke, gas, CO, heat)",
+        "motion_away": "Motion while nobody is home"
       }
     },
     "categories": {

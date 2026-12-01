@@ -35,6 +35,8 @@ def test_counts() -> None:
     )
     result = coverage(home)
     assert result == {
+        "alarms": 0,
+        "motion": 0,
         "openings": 2,
         "batteries": 1,
         "availability": 3,

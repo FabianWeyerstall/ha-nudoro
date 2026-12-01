@@ -12,6 +12,7 @@ from .device_health import BatteryLowDetector, StaleDetector, UnavailableDetecto
 from .heating import HeatingIneffectiveDetector, HeatingWindowDetector
 from .household import ApplianceDoneDetector, ExpectedRunMissingDetector
 from .openings import NobodyHomeOpenDetector, OpenTooLongDetector, WindowRainDetector
+from .security import MotionWhileAwayDetector, SafetyAlarmDetector
 
 _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
     {
@@ -26,6 +27,8 @@ _FACTORIES: Final[Mapping[str, Callable[[], Detector]]] = MappingProxyType(
         "stale": StaleDetector,
         "heating_window": HeatingWindowDetector,
         "heating_ineffective": HeatingIneffectiveDetector,
+        "safety_alarm": SafetyAlarmDetector,
+        "motion_away": MotionWhileAwayDetector,
     }
 )
 

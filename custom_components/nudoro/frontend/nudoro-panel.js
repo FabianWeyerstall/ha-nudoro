@@ -68,6 +68,8 @@ const STRINGS = {
     addRecipient: "Add recipient",
     coverageTitle: "Watched automatically",
     coverageText: "No labels or rules needed. Nudoro found in your home:",
+    cov_alarms: "water, smoke and gas detectors",
+    cov_motion: "motion sensors",
     cov_openings: "windows, doors and gates",
     cov_batteries: "batteries",
     cov_availability: "devices checked for silence",
@@ -146,6 +148,8 @@ const STRINGS = {
     addRecipient: "Empfänger hinzufügen",
     coverageTitle: "Automatisch beobachtet",
     coverageText: "Ohne Labels und Regeln. Das hat Nudoro bei dir gefunden:",
+    cov_alarms: "Wasser-, Rauch- und Gasmelder",
+    cov_motion: "Bewegungsmelder",
     cov_openings: "Fenster, Türen und Tore",
     cov_batteries: "Batterien",
     cov_availability: "Geräte, die sich melden müssen",
@@ -213,6 +217,8 @@ const DETECTORS = {
     stale: ["Sensor stuck", "Battery temperature or humidity sensors that send nothing for 12 h"],
     heating_window: ["Heating, window open", "A thermostat heats while a window in its area has been open 10 min"],
     heating_ineffective: ["Heating without effect", "A thermostat heats for 2 h and the room does not get warmer"],
+    safety_alarm: ["Safety alarm", "Water, smoke, gas, carbon monoxide or heat sensor on – always critical"],
+    motion_away: ["Motion while away", "Indoor motion while every person is away"],
   },
   de: {
     window_rain: ["Fenster und Regen", "Fenster offen, Regen im Anmarsch"],
@@ -229,6 +235,8 @@ const DETECTORS = {
     stale: ["Sensor hängt", "Batterie-Temperatur- oder Feuchtesensoren, die 12 h nichts senden"],
     heating_window: ["Heizen bei offenem Fenster", "Thermostat heizt, ein Fenster im selben Bereich ist seit 10 min offen"],
     heating_ineffective: ["Heizung ohne Wirkung", "Thermostat heizt seit 2 h, der Raum wird nicht wärmer"],
+    safety_alarm: ["Sicherheitsalarm", "Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an – immer kritisch"],
+    motion_away: ["Bewegung bei Abwesenheit", "Bewegung im Haus, während alle weg sind"],
   },
 };
 
@@ -268,6 +276,8 @@ const REASONS = {
       `${d.entity}: last 7 days more than usual for this weather (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     baseline_weather_low: (d) =>
       `${d.entity}: last 7 days less than usual for this weather (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    safety_alarm: (d) => `Alarm: ${d.entity} (${({ moisture: "water", carbon_monoxide: "carbon monoxide" })[d.kind] || d.kind})`,
+    motion_away: (d) => `Nobody is home, but ${d.entity} saw motion`,
     heating_window: (d) => `${d.area}: heating while ${d.window} has been open for ${d.minutes} min`,
     heating_ineffective: (d) =>
       `${d.entity}: heating for ${d.hours} h, but the room stays at ${num(d.current, "en")} °C`,
@@ -302,6 +312,9 @@ const REASONS = {
       `${d.entity}: letzte 7 Tage mehr als für dieses Wetter üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     baseline_weather_low: (d) =>
       `${d.entity}: letzte 7 Tage weniger als für dieses Wetter üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    safety_alarm: (d) =>
+      `Alarm: ${d.entity} (${({ moisture: "Wasser", smoke: "Rauch", gas: "Gas", carbon_monoxide: "Kohlenmonoxid", heat: "Hitze", safety: "Sicherheit" })[d.kind] || d.kind})`,
+    motion_away: (d) => `Niemand ist zu Hause, aber ${d.entity} meldet Bewegung`,
     heating_window: (d) => `${d.area}: Heizung läuft, ${d.window} ist seit ${d.minutes} min offen`,
     heating_ineffective: (d) =>
       `${d.entity}: Heizung läuft seit ${d.hours} h, der Raum bleibt bei ${num(d.current, "de")} °C`,
@@ -684,7 +697,7 @@ class NudoroPanel extends HTMLElement {
     if (!cov) {
       return "";
     }
-    const keys = ["openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "daily_runs"];
+    const keys = ["alarms", "motion", "openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "daily_runs"];
     const items = keys
       .filter((k) => cov[k])
       .map((k) => `<span class="cov"><b>${cov[k]}</b> ${escapeHtml(this._t(`cov_${k}`))}</span>`)
