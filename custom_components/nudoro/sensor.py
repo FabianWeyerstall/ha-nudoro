@@ -6,13 +6,12 @@ from typing import Any, Final
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
 from .core.report import finding_summary, shadow_summary, visible_open_findings
+from .entity import nudoro_device
 from .runtime import NudoroConfigEntry, NudoroRuntime
 
 PARALLEL_UPDATES = 0
@@ -42,11 +41,7 @@ class NudoroSensor(SensorEntity):
         entry_id = runtime.entry.entry_id
         self._attr_translation_key = key
         self._attr_unique_id = f"{entry_id}_{key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name="Nudoro",
-            entry_type=DeviceEntryType.SERVICE,
-        )
+        self._attr_device_info = nudoro_device(entry_id)
 
     async def async_added_to_hass(self) -> None:
         """Listen for evaluation results."""

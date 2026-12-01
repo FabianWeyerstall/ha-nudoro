@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 import logging
 from typing import Any, Final
@@ -14,20 +15,34 @@ from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
 )
+from homeassistant.util import dt as dt_util
 
+from ..core.baseline import BASELINE_LABEL, BaselineReading
 from ..core.snapshot import EntitySnapshot, HouseSnapshot
 from ..core.weather import rain_expected_in
 
 _LOGGER = logging.getLogger(__name__)
 
 # Domains whose entities can matter to a detector.
-WATCHED_DOMAINS: Final = ("binary_sensor", "sensor", "cover", "person", "lock")
+WATCHED_DOMAINS: Final = (
+    "binary_sensor",
+    "sensor",
+    "cover",
+    "person",
+    "lock",
+    "switch",
+    "input_boolean",
+    "fan",
+)
 # In these domains only entities with a device class are useful.
 _NEEDS_DEVICE_CLASS: Final = frozenset({"binary_sensor", "sensor", "cover"})
 
 
 def build_snapshot(
-    hass: HomeAssistant, now: datetime, rain_in: timedelta | None
+    hass: HomeAssistant,
+    now: datetime,
+    rain_in: timedelta | None,
+    baselines: Mapping[str, BaselineReading] | None = None,
 ) -> HouseSnapshot:
     """Build the core's snapshot from the state machine and registries."""
     entity_registry = er.async_get(hass)
@@ -36,14 +51,19 @@ def build_snapshot(
     entities: list[EntitySnapshot] = []
     for state in hass.states.async_all(WATCHED_DOMAINS):
         device_class = state.attributes.get(ATTR_DEVICE_CLASS)
-        if state.domain in _NEEDS_DEVICE_CLASS and device_class is None:
+        entry = entity_registry.async_get(state.entity_id)
+        if (
+            state.domain in _NEEDS_DEVICE_CLASS
+            and device_class is None
+            and (entry is None or BASELINE_LABEL not in entry.labels)
+        ):
             continue
         labels: set[str] = set()
         area_id: str | None = None
         device_id: str | None = None
         device_name: str | None = None
         platform: str | None = None
-        if (entry := entity_registry.async_get(state.entity_id)) is not None:
+        if entry is not None:
             labels |= entry.labels
             area_id = entry.area_id
             device_id = entry.device_id
@@ -68,9 +88,16 @@ def build_snapshot(
                 device_name=device_name,
                 platform=platform,
                 unit=state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
+                state_class=state.attributes.get("state_class"),
             )
         )
-    return HouseSnapshot(now=now, entities=tuple(entities), rain_expected_in=rain_in)
+    return HouseSnapshot(
+        now=now,
+        entities=tuple(entities),
+        rain_expected_in=rain_in,
+        baselines=baselines or {},
+        timezone=dt_util.get_default_time_zone(),
+    )
 
 
 async def async_rain_expected_in(
