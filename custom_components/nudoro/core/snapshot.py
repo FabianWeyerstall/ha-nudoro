@@ -40,6 +40,8 @@ class EntitySnapshot:
     state_class: str | None = None
     # When the device last sent a value, even an unchanged one.
     last_reported: datetime | None = None
+    # "diagnostic" or "config" for entities that describe the device itself.
+    entity_category: str | None = None
 
     @property
     def domain(self) -> str:
