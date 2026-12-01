@@ -198,7 +198,7 @@ const STRINGS = {
     openSub: "Most important first. Tick off what you have seen.",
     shadowPill: "Shadow mode: nobody is notified",
     shadowHint:
-      "Nudoro only records what it would have said. Rate the findings, then switch shadow mode off on the Nudoro device or in the options.",
+      "Nudoro only records what it would have said. Rate the findings, then switch on real notifications under Settings.",
     livePill: "Live",
     liveTo: "notifies {names}",
     noRecipientPill: "Live, but no recipient",
@@ -209,7 +209,7 @@ const STRINGS = {
     tabOpen: "Open",
     tabLog: "History",
     tabHidden: "Hidden",
-    tabDetectors: "Detectors",
+    tabDetectors: "Settings",
     helpful: "Helpful",
     annoying: "Annoying",
     rateQuestion: "Should Nudoro tell you things like this?",
@@ -295,7 +295,6 @@ const STRINGS = {
     howScored: "How is this scored?",
     newNormal: "New normal",
     newNormalHint: "The device has a new job: learn its normal values again from now on",
-    addRecipient: "Add recipient",
     editRecipient: "Edit recipient",
     recipientName: "Name",
     recipientTarget: "Send to",
@@ -332,7 +331,14 @@ const STRINGS = {
     baselineReady: "{n} ready",
     baselineLearning: "{n} still learning",
     baselineNoRecorder: "Needs the recorder with long-term statistics.",
-    delivery: "Delivery",
+    delivery: "Notifications",
+    deliveryText: "Who gets which findings: on a phone with the Companion App, via Telegram or any other notify entity.",
+    realPushes: "Send real notifications",
+    realPushesOn: "On: findings reach the recipients below.",
+    realPushesOff: "Off (shadow mode): Nudoro only records what it would have said.",
+    realPushesNoRecipient: "Add a recipient first, otherwise nobody gets anything.",
+    noRecipientsYet: "Nobody gets notifications yet",
+    detectorsTitle: "Detectors",
     admin: "admin",
     sentToday: "{n} pushes today",
     quietHours: "Quiet hours",
@@ -355,7 +361,7 @@ const STRINGS = {
     openSub: "Das Wichtigste zuerst. Hake ab, was du gesehen hast.",
     shadowPill: "Schattenmodus: niemand wird benachrichtigt",
     shadowHint:
-      "Nudoro protokolliert nur, was es gesagt hätte. Bewerte die Befunde und schalte den Schattenmodus dann am Nudoro-Gerät oder in den Optionen aus.",
+      "Nudoro protokolliert nur, was es gesagt hätte. Bewerte die Befunde und schalte dann unter Einstellungen echte Benachrichtigungen ein.",
     livePill: "Live",
     liveTo: "benachrichtigt {names}",
     noRecipientPill: "Live, aber ohne Empfänger",
@@ -366,7 +372,7 @@ const STRINGS = {
     tabOpen: "Offen",
     tabLog: "Verlauf",
     tabHidden: "Ausgeblendet",
-    tabDetectors: "Detektoren",
+    tabDetectors: "Einstellungen",
     helpful: "Hilfreich",
     annoying: "Nervt",
     rateQuestion: "Soll Nudoro dir so etwas melden?",
@@ -452,7 +458,6 @@ const STRINGS = {
     howScored: "Wie wird gewertet?",
     newNormal: "Neuer Normalwert",
     newNormalHint: "Das Gerät hat eine neue Aufgabe: Normalwerte ab jetzt neu lernen",
-    addRecipient: "Empfänger hinzufügen",
     editRecipient: "Empfänger bearbeiten",
     recipientName: "Name",
     recipientTarget: "Senden an",
@@ -489,7 +494,14 @@ const STRINGS = {
     baselineReady: "{n} bereit",
     baselineLearning: "{n} lernen noch",
     baselineNoRecorder: "Braucht den Recorder mit Langzeitstatistik.",
-    delivery: "Zustellung",
+    delivery: "Benachrichtigungen",
+    deliveryText: "Wer welche Befunde bekommt: aufs Handy mit Companion App, per Telegram oder an jede andere Benachrichtigungs-Entität.",
+    realPushes: "Echte Benachrichtigungen senden",
+    realPushesOn: "An: Befunde gehen an die Empfänger unten.",
+    realPushesOff: "Aus (Schattenmodus): Nudoro protokolliert nur, was es gesagt hätte.",
+    realPushesNoRecipient: "Füge zuerst einen Empfänger hinzu, sonst bekommt niemand etwas.",
+    noRecipientsYet: "Noch bekommt niemand Benachrichtigungen",
+    detectorsTitle: "Detektoren",
     admin: "Admin",
     sentToday: "{n} Pushes heute",
     quietHours: "Ruhezeit",
@@ -787,7 +799,7 @@ class NudoroPanel extends HTMLElement {
     }
   }
 
-  _onClick(event) {
+  async _onClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) {
       if (this._menu) {
@@ -851,6 +863,20 @@ class NudoroPanel extends HTMLElement {
       this._setOption("nudoro/ignore", { entity_id: value });
     } else if (action === "unignore") {
       this._setOption("nudoro/ignore", { entity_id: value, ignore: false });
+    } else if (action === "go-settings" || action === "go-add-recipient") {
+      this._tab = "detectors";
+      if (action === "go-add-recipient") {
+        this._form = { id: null };
+      }
+      if (!this._setup) {
+        await this._loadSetup();
+      }
+      this._render();
+      this.shadowRoot.querySelector(".card.delivery")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (action === "toggle-live") {
+      this._setOption("nudoro/set_shadow", { enabled: !this._data.shadow_mode });
+      this._data.shadow_mode = !this._data.shadow_mode;
+      this._render();
     } else if (action === "open-entity") {
       this._openEntity(value);
     } else if (action === "new-normal") {
@@ -1049,10 +1075,10 @@ class NudoroPanel extends HTMLElement {
     }
     const recipients = data.delivery?.recipients || [];
     let mode;
-    if (data.shadow_mode) {
-      mode = `<span class="pill amber"><ha-icon icon="mdi:eye-outline"></ha-icon>${this._e("shadowPill")}</span>`;
-    } else if (!recipients.length) {
-      mode = `<button class="pill amber" data-action="options"><ha-icon icon="mdi:bell-off-outline"></ha-icon>${this._e("noRecipientPill")} · ${this._e("addRecipient")}</button>`;
+    if (!recipients.length) {
+      mode = `<button class="pill amber" data-action="go-add-recipient"><ha-icon icon="mdi:bell-off-outline"></ha-icon>${this._e("noRecipientsYet")}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
+    } else if (data.shadow_mode) {
+      mode = `<button class="pill amber" data-action="go-settings"><ha-icon icon="mdi:eye-outline"></ha-icon>${this._e("shadowPill")}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
     } else {
       mode = `<span class="pill green"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>${this._e("livePill")} · ${this._e("liveTo", {
         names: recipients.map((r) => r.name).join(", "),
@@ -1310,11 +1336,13 @@ class NudoroPanel extends HTMLElement {
       })
       .join("");
     return `
+      ${this._renderDelivery(data)}
       ${this._renderCoverage(data.coverage)}
       ${this._renderDevices()}
-      <div class="card list">${rows}</div>
-      <button class="link" data-action="options"><ha-icon icon="mdi:cog-outline"></ha-icon>${this._e("editDetectors")}</button>
-      ${this._renderDelivery(data)}`;
+      <div class="card list">
+        <div class="card-title list-title"><ha-icon icon="mdi:radar"></ha-icon>${this._e("detectorsTitle")}</div>
+        ${rows}</div>
+      <button class="link" data-action="options"><ha-icon icon="mdi:cog-outline"></ha-icon>${this._e("editDetectors")}</button>`;
   }
 
   _renderCoverage(cov) {
@@ -1439,13 +1467,23 @@ class NudoroPanel extends HTMLElement {
     const canSend = !delivery.shadow_mode && delivery.recipients.length;
     return `
       <div class="card delivery">
-        <div class="card-title"><ha-icon icon="mdi:send-outline"></ha-icon>${this._e("delivery")}</div>
+        <div class="card-title"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>${this._e("delivery")}</div>
+        <p class="meta">${this._e("deliveryText")}</p>
+        <div class="live-row">
+          <div class="live-text"><b>${this._e("realPushes")}</b>
+            <span class="meta ${!delivery.shadow_mode && !delivery.recipients.length ? "warn" : ""}">${this._e(
+              delivery.shadow_mode ? "realPushesOff" : delivery.recipients.length ? "realPushesOn" : "realPushesNoRecipient",
+            )}</span></div>
+          <button class="switch ${delivery.shadow_mode ? "" : "on"}" role="switch" aria-checked="${!delivery.shadow_mode}"
+            aria-label="${this._e("realPushes")}" data-action="toggle-live"><span></span></button>
+        </div>
         ${people}
         ${adding ? this._renderRecipientForm() : ""}
+        ${addButton ? `<div class="card-actions">${addButton}</div>` : ""}
         <div class="facts">${facts
           .map(([icon, label, value]) => `<div class="fact"><ha-icon icon="${icon}"></ha-icon><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`)
           .join("")}</div>
-        <div class="card-actions">${addButton}
+        <div class="card-actions">
         ${canSend ? `<button class="btn" data-action="send-digest"><ha-icon icon="mdi:email-fast-outline"></ha-icon>${this._e("sendDigest")}</button>` : ""}</div>
       </div>`;
   }
@@ -1625,9 +1663,10 @@ const STYLES = `
   .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; }
   .pill {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 13px;
-    border: 0; line-height: 1.2;
+    border: 0; line-height: 1.2; text-align: left; font-family: inherit;
   }
-  .pill ha-icon { --mdc-icon-size: 16px; }
+  .pill ha-icon { --mdc-icon-size: 16px; flex: none; }
+  button.pill { cursor: pointer; }
   .pill.amber { background: color-mix(in srgb, #f5a524 18%, transparent); color: color-mix(in srgb, #f5a524 70%, var(--primary-text-color)); }
   .pill.green { background: color-mix(in srgb, #46a758 18%, transparent); color: color-mix(in srgb, #46a758 70%, var(--primary-text-color)); }
   button.pill { cursor: pointer; }
@@ -1827,6 +1866,20 @@ const STYLES = `
   }
   .person-text { flex: 1; min-width: 0; }
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 12px 0; }
+  .live-row {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 10px 0 4px; border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .live-text { flex: 1; display: grid; gap: 2px; }
+  .live-text b { font-weight: 600; }
+  .switch {
+    flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; padding: 3px; cursor: pointer;
+    background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); transition: background 0.15s;
+  }
+  .switch span { display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.15s; }
+  .switch.on { background: #46a758; }
+  .switch.on span { transform: translateX(18px); }
+  .list-title { padding-top: 12px; }
   .card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .btn.danger { color: #e5484d; border-color: color-mix(in srgb, #e5484d 50%, transparent); }
   .form { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 10px 0; display: grid; gap: 12px; }

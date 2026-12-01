@@ -277,3 +277,20 @@ async def test_new_normal(
 
     missing = await ws_call(client, type="nudoro/new_normal", finding_id="nope")
     assert missing["error"]["code"] == "not_found"
+
+
+async def test_real_notifications_switch(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The panel switches shadow mode off (real notifications) and on."""
+    entry = await setup_nudoro(hass)
+    client = await hass_ws_client(hass)
+    response = await ws_call(client, type="nudoro/set_shadow", enabled=False)
+    assert response["result"] == {"shadow_mode": False}
+    await hass.async_block_till_done()
+    assert entry.options[CONF_SHADOW_MODE] is False
+    assert entry.runtime_data.shadow_mode is False
+
+    await ws_call(client, type="nudoro/set_shadow", enabled=True)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.shadow_mode is True
