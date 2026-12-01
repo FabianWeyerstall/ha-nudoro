@@ -122,6 +122,38 @@ there is no learning phase; new sensors are judged after a week.
   the phone. *Got it* hides a finding until its situation ends; *Later*
   reminds you in an hour.
 
+## How findings are scored
+
+Every finding gets an **importance from 0 to 100**. In the panel, tap it to
+see exactly this calculation for that finding. Four parts add up to the base:
+
+| Part | Up to | What counts |
+| --- | --- | --- |
+| Urgency | 35 | How soon something should happen. Door open while nobody is home: 90 %. Weak battery: 10–30 %. |
+| Significance | 25 | How bad it would be. Water alarm: 100 %. Unusual consumption: 50–60 %. |
+| Category | 20 | Security 100 %, weather and building 80 %, energy and device health 60 %, household 50 %, comfort 30 %. |
+| Can act | 20 | Full points when you can do something about it. |
+
+The base is then scaled:
+
+- **Repeats**: the same situation again within 24 hours counts half the
+  second time, a third the third time, and so on.
+- **Your ratings**: 👍 and 👎 for the same situation count most, those for the
+  whole detector a little. Two 👎 for the same window halve its importance,
+  one 👍 raises it by half. The factor stays between 0.4 and 1.6. Ratings
+  count for as long as findings are kept (30 days).
+- **Critical** findings (water, smoke, gas, CO) never drop below 80, whatever
+  the ratings say.
+
+The result decides the tier: **from 75 immediately, from 55 the next moment,
+from 35 the daily brief, from 15 on request**. Below 15 Nudoro stays silent.
+
+Two examples:
+
+- Front door open, nobody home: 31.5 + 22.5 + 20 + 20 = **94 → immediately**.
+- Remote control battery at 0 %: 10.5 + 10 + 12 + 20 = **53 → daily brief**
+  (just below the next moment).
+
 ## Setup – no YAML, no developer tools
 
 1. In HACS, add `https://github.com/FabianWeyerstall/ha-nudoro` as a custom
@@ -157,13 +189,16 @@ work for those who prefer them, but nobody needs them.
 
 - **Nudoro panel** in the sidebar (admins): a summary at the top ("All calm"
   or what needs attention), open findings with *Got it*, *Later*, 👍, 👎 and
-  *Ignore this device*; the history of the last seven days by day; hidden
+  *Ignore this device*, plus a button per device that opens Home Assistant's
+  own dialog with its values, history and settings (rename it there); the
+  history of the last seven days by day; hidden
   findings; the automatic overview with the outdoor thermometer to confirm;
   special devices; each detector's statistics; recipients (add, edit,
   remove) and delivery. Every finding shows its
   **importance** from 0 to 100 and its tier; tap it to see what it is made of
   (urgency, significance, category, whether you can act, repeats, your
-  ratings) and from which value a push comes.
+  ratings) and from which value a push comes; see
+  [How findings are scored](#how-findings-are-scored).
 - **Sensors** "Open findings" and "Shadow log", **switch** "Shadow mode",
   **button** "Send daily brief now", **event** "New finding" (event type =
   category) and the bus event `nudoro_finding`.
@@ -331,6 +366,40 @@ beurteilt.
   *Abhaken* blendet einen Befund aus, bis die Situation vorbei ist; *Später*
   erinnert in einer Stunde erneut.
 
+### Wie Befunde gewertet werden
+
+Jeder Befund bekommt eine **Wichtigkeit von 0 bis 100**. Im Panel zeigt ein
+Tippen darauf genau diese Rechnung für den Befund. Vier Teile ergeben die
+Grundpunkte:
+
+| Teil | Bis zu | Was zählt |
+| --- | --- | --- |
+| Dringlichkeit | 35 | Wie bald etwas passieren sollte. Tür offen, niemand zu Hause: 90 %. Schwache Batterie: 10–30 %. |
+| Bedeutung | 25 | Wie schlimm es wäre. Wasseralarm: 100 %. Ungewöhnlicher Verbrauch: 50–60 %. |
+| Kategorie | 20 | Sicherheit 100 %, Wetter und Gebäude 80 %, Energie und Gerätezustand 60 %, Haushalt 50 %, Komfort 30 %. |
+| Man kann etwas tun | 20 | Volle Punkte, wenn du etwas dagegen tun kannst. |
+
+Danach wird skaliert:
+
+- **Wiederholung**: Dieselbe Situation innerhalb von 24 Stunden zählt beim
+  zweiten Mal halb, beim dritten Mal ein Drittel und so weiter.
+- **Deine Bewertungen**: 👍 und 👎 für dieselbe Situation zählen am meisten,
+  die für den ganzen Detektor ein wenig. Zweimal 👎 für dasselbe Fenster
+  halbieren die Wichtigkeit, einmal 👍 hebt sie um die Hälfte. Der Faktor
+  bleibt zwischen 0,4 und 1,6. Bewertungen zählen, solange die Befunde
+  aufbewahrt werden (30 Tage).
+- **Kritische** Befunde (Wasser, Rauch, Gas, CO) fallen nie unter 80, egal
+  wie bewertet wurde.
+
+Das Ergebnis bestimmt die Stufe: **ab 75 sofort, ab 55 im nächsten Moment,
+ab 35 im Tagesbrief, ab 15 auf Nachfrage**. Unter 15 schweigt Nudoro.
+
+Zwei Beispiele:
+
+- Haustür offen, niemand zu Hause: 31,5 + 22,5 + 20 + 20 = **94 → sofort**.
+- Batterie der Fernbedienung bei 0 %: 10,5 + 10 + 12 + 20 = **53 →
+  Tagesbrief** (knapp unter dem nächsten Moment).
+
 ### Einrichtung – ohne YAML und ohne Entwicklerwerkzeuge
 
 1. In HACS `https://github.com/FabianWeyerstall/ha-nudoro` als
@@ -370,14 +439,17 @@ funktionieren weiter, gebraucht werden sie nicht.
 
 - **Nudoro-Panel** in der Seitenleiste (Admins): oben eine Zusammenfassung
   („Alles ruhig“ oder was Aufmerksamkeit braucht), offene Befunde mit
-  *Abhaken*, *Später*, 👍, 👎 und *Dieses Gerät ignorieren*; der Verlauf der
+  *Abhaken*, *Später*, 👍, 👎 und *Dieses Gerät ignorieren*, dazu je Gerät
+  ein Knopf, der den Home-Assistant-Dialog mit Werten, Verlauf und
+  Einstellungen öffnet (dort lässt es sich auch umbenennen); der Verlauf der
   letzten 7 Tage nach Tagen; ausgeblendete Befunde; die automatische Übersicht
   mit dem Außenthermometer zum Bestätigen; besondere Geräte; Statistik je
   Detektor; Empfänger (hinzufügen, bearbeiten, entfernen) und Zustellung.
   Jeder Befund zeigt seine **Wichtigkeit** von 0 bis 100 und seine
   Stufe; antippen zeigt, woraus sie sich zusammensetzt (Dringlichkeit,
   Bedeutung, Kategorie, ob man etwas tun kann, Wiederholung, deine
-  Bewertungen) und ab welchem Wert ein Push kommt.
+  Bewertungen) und ab welchem Wert ein Push kommt; siehe
+  [Wie Befunde gewertet werden](#wie-befunde-gewertet-werden).
 - **Sensoren** „Offene Befunde“ und „Schattenprotokoll“, **Schalter**
   „Schattenmodus“, **Knopf** „Tagesbrief jetzt senden“, **Ereignis** „Neuer
   Befund“ (Ereignistyp = Kategorie) und das Bus-Ereignis `nudoro_finding`.
