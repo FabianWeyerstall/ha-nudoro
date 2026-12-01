@@ -204,7 +204,7 @@ const STRINGS = {
     noRecipientPill: "Live, but no recipient",
     addRecipient: "Add recipient",
     statWeek: "in 7 days",
-    statUnrated: "unrated",
+    statUnrated: "to rate",
     statDetectors: "detectors on",
     tabOpen: "Open",
     tabLog: "History",
@@ -212,6 +212,15 @@ const STRINGS = {
     tabDetectors: "Detectors",
     helpful: "Helpful",
     annoying: "Annoying",
+    rateQuestion: "Should Nudoro tell you things like this?",
+    rateQuestionShadow: "Should Nudoro have told you this?",
+    rateHint: "Your answer decides what reaches you next time.",
+    rateYes: "Yes, helpful",
+    rateNo: "No, annoying",
+    ratedHelpful: "Helpful: Nudoro rates things like this higher from now on.",
+    ratedAnnoying: "Annoying: Nudoro rates things like this lower from now on, rather the daily brief than a push.",
+    ratedAnnoyingCritical: "Annoying: noted. Critical alarms still always come through.",
+    change: "Change",
     acknowledge: "Got it",
     later: "Later",
     restore: "Show again",
@@ -282,6 +291,8 @@ const STRINGS = {
     weatherSensitive: "Follow the weather",
     thermostatsNoArea: "Thermostats without an area: {n}. Assign one so open windows can be matched.",
     ignoredTitle: "Ignored",
+    openEntity: "Show values, history and settings",
+    howScored: "How is this scored?",
     newNormal: "New normal",
     newNormalHint: "The device has a new job: learn its normal values again from now on",
     addRecipient: "Add recipient",
@@ -350,7 +361,7 @@ const STRINGS = {
     noRecipientPill: "Live, aber ohne Empfänger",
     addRecipient: "Empfänger hinzufügen",
     statWeek: "in 7 Tagen",
-    statUnrated: "unbewertet",
+    statUnrated: "zu bewerten",
     statDetectors: "Detektoren an",
     tabOpen: "Offen",
     tabLog: "Verlauf",
@@ -358,6 +369,15 @@ const STRINGS = {
     tabDetectors: "Detektoren",
     helpful: "Hilfreich",
     annoying: "Nervt",
+    rateQuestion: "Soll Nudoro dir so etwas melden?",
+    rateQuestionShadow: "Hätte Nudoro dir das melden sollen?",
+    rateHint: "Deine Antwort entscheidet, was künftig bei dir ankommt.",
+    rateYes: "Ja, hilfreich",
+    rateNo: "Nein, nervt",
+    ratedHelpful: "Hilfreich: Nudoro stuft so etwas ab jetzt höher ein.",
+    ratedAnnoying: "Nervt: Nudoro stuft so etwas ab jetzt niedriger ein, eher Tagesbrief als Push.",
+    ratedAnnoyingCritical: "Nervt: vermerkt. Kritische Alarme kommen trotzdem immer durch.",
+    change: "Ändern",
     acknowledge: "Abhaken",
     later: "Später",
     restore: "Wieder anzeigen",
@@ -428,6 +448,8 @@ const STRINGS = {
     weatherSensitive: "Folgen dem Wetter",
     thermostatsNoArea: "Thermostate ohne Bereich: {n}. Weise ihnen einen zu, damit offene Fenster zugeordnet werden.",
     ignoredTitle: "Ignoriert",
+    openEntity: "Werte, Verlauf und Einstellungen zeigen",
+    howScored: "Wie wird gewertet?",
     newNormal: "Neuer Normalwert",
     newNormalHint: "Das Gerät hat eine neue Aufgabe: Normalwerte ab jetzt neu lernen",
     addRecipient: "Empfänger hinzufügen",
@@ -555,6 +577,10 @@ function errorText(err) {
 function fill(text, values) {
   return String(text).replace(/\{(\w+)\}/g, (_, key) => (key in values ? values[key] : `{${key}}`));
 }
+
+const DOCS_URL = "https://github.com/FabianWeyerstall/ha-nudoro#";
+const DOCS_SCORING_EN = `${DOCS_URL}how-findings-are-scored`;
+const DOCS_SCORING_DE = `${DOCS_URL}wie-befunde-gewertet-werden`;
 
 class NudoroPanel extends HTMLElement {
   constructor() {
@@ -825,6 +851,8 @@ class NudoroPanel extends HTMLElement {
       this._setOption("nudoro/ignore", { entity_id: value });
     } else if (action === "unignore") {
       this._setOption("nudoro/ignore", { entity_id: value, ignore: false });
+    } else if (action === "open-entity") {
+      this._openEntity(value);
     } else if (action === "new-normal") {
       this._act("nudoro/new_normal", id);
     } else if (action === "add-recipient") {
@@ -861,6 +889,31 @@ class NudoroPanel extends HTMLElement {
     } else {
       this._render();
     }
+  }
+
+  _openEntity(entityId) {
+    // Home Assistant's own dialog: values, history, and the settings where
+    // the entity can be renamed or moved to another area.
+    this.dispatchEvent(
+      new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }),
+    );
+  }
+
+  _entityName(entityId) {
+    return this._hass?.states?.[entityId]?.attributes?.friendly_name || entityId;
+  }
+
+  _renderEntities(entityIds) {
+    const ids = (entityIds || []).slice(0, 3);
+    if (!ids.length) {
+      return "";
+    }
+    return `<div class="entities">${ids
+      .map(
+        (id) => `<button class="entity" data-action="open-entity" data-value="${escapeHtml(id)}" title="${this._e("openEntity")}">
+          <ha-icon icon="mdi:chart-line"></ha-icon><span>${escapeHtml(this._entityName(id))}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`,
+      )
+      .join("")}</div>`;
   }
 
   _find(uid) {
@@ -1111,10 +1164,6 @@ class NudoroPanel extends HTMLElement {
     } else if (mode === "hidden") {
       primary = `<button class="btn" data-action="restore" data-id="${uid}" ${busy}><ha-icon icon="mdi:eye-outline"></ha-icon>${this._e("restore")}</button>`;
     }
-    const rate = (value, icon, filled, key) => `
-      <button class="icon-btn ${f.feedback === value ? `rated ${value}` : ""}" data-action="rate" data-id="${uid}" data-value="${value}"
-        title="${this._e(key)}" aria-label="${this._e(key)}" aria-pressed="${f.feedback === value}" ${busy}>
-        <ha-icon icon="${f.feedback === value ? filled : icon}"></ha-icon></button>`;
     const target = (f.entity_ids || [])[0];
     const menuOpen = this._menu === f.uid;
     const asking = this._confirmIgnore === f.uid;
@@ -1143,6 +1192,7 @@ class NudoroPanel extends HTMLElement {
             <div class="eyebrow"><span class="tier" style="--tier:${tierColor}"><ha-icon icon="${tierIcon}"></ha-icon>${escapeHtml(tierLabel)}</span><span class="category">${category}</span></div>
             <div class="reason">${escapeHtml(this._reason(f))}</div>
             <div class="meta">${meta}${tags ? ` ${tags}` : ""}</div>
+            ${this._renderEntities(f.entity_ids)}
           </div>
         </div>
         ${importance}
@@ -1150,12 +1200,34 @@ class NudoroPanel extends HTMLElement {
         <div class="actions">
           <div class="primary-actions">${primary}</div>
           <div class="secondary-actions">
-            ${rate("helpful", "mdi:thumb-up-outline", "mdi:thumb-up", "helpful")}
-            ${rate("annoying", "mdi:thumb-down-outline", "mdi:thumb-down", "annoying")}
             ${more}
           </div>
         </div>
+        ${this._renderRating(f, uid, busy)}
       </article>`;
+  }
+
+  _renderRating(f, uid, busy) {
+    if (f.feedback) {
+      const helpful = f.feedback === "helpful";
+      const critical = f.severity === "critical";
+      const text = helpful ? "ratedHelpful" : critical ? "ratedAnnoyingCritical" : "ratedAnnoying";
+      return `
+        <div class="rating done ${f.feedback}">
+          <ha-icon icon="${helpful ? "mdi:thumb-up" : "mdi:thumb-down"}"></ha-icon>
+          <span>${this._e(text)}</span>
+          <button class="link inline" data-action="rate" data-id="${uid}" data-value="${f.feedback}" ${busy}>${this._e("change")}</button>
+        </div>`;
+    }
+    return `
+      <div class="rating ask">
+        <div class="rating-text"><b>${this._e(f.shadow ? "rateQuestionShadow" : "rateQuestion")}</b>
+          <span>${this._e("rateHint")}</span></div>
+        <div class="rating-buttons">
+          <button class="rate-btn yes" data-action="rate" data-id="${uid}" data-value="helpful" ${busy}><ha-icon icon="mdi:thumb-up-outline"></ha-icon>${this._e("rateYes")}</button>
+          <button class="rate-btn no" data-action="rate" data-id="${uid}" data-value="annoying" ${busy}><ha-icon icon="mdi:thumb-down-outline"></ha-icon>${this._e("rateNo")}</button>
+        </div>
+      </div>`;
   }
 
   _renderExplanation(f, tierLabel) {
@@ -1203,6 +1275,8 @@ class NudoroPanel extends HTMLElement {
         ${factors.join("")}
         <div class="factor result"><span>${this._e("result")}</span><b>${e.score ?? "–"} → ${escapeHtml(tierLabel)}</b></div>
         <p class="explain-note">${this._e("thresholdsText", thresholds)}</p>
+        <a class="link small" href="${lang === "de" ? DOCS_SCORING_DE : DOCS_SCORING_EN}" target="_blank" rel="noreferrer">
+          <ha-icon icon="mdi:help-circle-outline"></ha-icon>${this._e("howScored")}</a>
       </div>`;
   }
 
@@ -1266,7 +1340,7 @@ class NudoroPanel extends HTMLElement {
     if (cov.ignored?.length) {
       const names = cov.ignored
         .map(
-          (id) => `<span class="ignored">${escapeHtml(this._hass?.states?.[id]?.attributes?.friendly_name || id)}
+          (id) => `<span class="ignored"><button class="link inline plain" data-action="open-entity" data-value="${escapeHtml(id)}">${escapeHtml(this._entityName(id))}</button>
             <button class="link inline" data-action="unignore" data-value="${escapeHtml(id)}">${this._e("watchAgain")}</button></span>`,
         )
         .join("");
@@ -1451,7 +1525,7 @@ class NudoroPanel extends HTMLElement {
         const list = devices[key];
         const chips = list.selected
           .map(
-            (e) => `<span class="chip">${escapeHtml(e.name)}<button class="chip-x" data-action="list-remove" data-key="${key}" data-value="${escapeHtml(e.entity_id)}"
+            (e) => `<span class="chip"><button class="chip-name" data-action="open-entity" data-value="${escapeHtml(e.entity_id)}" title="${this._e("openEntity")}">${escapeHtml(e.name)}</button><button class="chip-x" data-action="list-remove" data-key="${key}" data-value="${escapeHtml(e.entity_id)}"
               aria-label="${this._e("remove")}"><ha-icon icon="mdi:close"></ha-icon></button></span>`,
           )
           .join("");
@@ -1653,6 +1727,31 @@ const STYLES = `
     display: grid; place-items: center;
   }
   .icon-btn:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); color: var(--primary-text-color); }
+  .rating {
+    margin: 12px 0 0 52px; padding: 10px 12px; border-radius: 12px; font-size: 13px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .rating.ask { display: grid; gap: 10px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
+  .rating-text { display: grid; gap: 2px; }
+  .rating-text b { font-size: 14px; font-weight: 600; }
+  .rating-text span { color: var(--muted); }
+  .rating-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rate-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; border-radius: 999px;
+    font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; background: var(--surface);
+  }
+  .rate-btn ha-icon { --mdc-icon-size: 18px; }
+  .rate-btn.yes { color: #2f8a46; border: 1px solid color-mix(in srgb, #46a758 55%, transparent); }
+  .rate-btn.no { color: #d13438; border: 1px solid color-mix(in srgb, #e5484d 55%, transparent); }
+  .rate-btn.yes:hover { background: color-mix(in srgb, #46a758 12%, var(--surface)); }
+  .rate-btn.no:hover { background: color-mix(in srgb, #e5484d 12%, var(--surface)); }
+  .rating.done { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .rating.done span { flex: 1; }
+  .rating.done ha-icon { --mdc-icon-size: 18px; flex: none; }
+  .rating.done.helpful { background: color-mix(in srgb, #46a758 10%, transparent); }
+  .rating.done.helpful ha-icon { color: #46a758; }
+  .rating.done.annoying { background: color-mix(in srgb, #e5484d 9%, transparent); }
+  .rating.done.annoying ha-icon { color: #e5484d; }
   .icon-btn.rated.helpful { color: #46a758; background: color-mix(in srgb, #46a758 14%, transparent); }
   .icon-btn.rated.annoying { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
   .more { position: relative; }
@@ -1749,6 +1848,19 @@ const STYLES = `
     display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: 999px; font-size: 13px;
     background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--primary-text-color);
   }
+  .chip-name { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .chip-name:hover { text-decoration: underline; }
+  .entities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .entity {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 6px 5px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--primary-text-color); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .entity span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entity ha-icon { --mdc-icon-size: 16px; color: var(--accent); flex: none; }
+  .entity ha-icon.chev { color: var(--muted); }
+  .entity:hover { border-color: var(--accent); }
+  .link.small { font-size: 13px; padding: 4px 0; margin: 4px 0 0; text-decoration: none; }
+  .link.plain { color: var(--primary-text-color); padding: 0; margin: 0; }
   .chip-x { background: none; border: 0; padding: 2px; cursor: pointer; color: var(--muted); display: grid; place-items: center; border-radius: 50%; }
   .chip-x ha-icon { --mdc-icon-size: 16px; }
   .chip-x:hover { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
@@ -1777,7 +1889,7 @@ const STYLES = `
     .finding { padding: 14px 12px 8px 16px; }
     .cat-icon { width: 34px; height: 34px; border-radius: 10px; }
     .cat-icon ha-icon { --mdc-icon-size: 18px; }
-    .importance, .explain { margin-left: 0; }
+    .importance, .explain, .rating { margin-left: 0; }
     .actions { padding-left: 0; }
     .part { grid-template-columns: 1fr auto; }
     .part-bar { grid-column: 1 / -1; grid-row: 2; }
