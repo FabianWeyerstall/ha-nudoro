@@ -226,6 +226,8 @@ def finding_to_dict(finding: Finding) -> dict[str, Any]:
         "delivered_to": list(finding.delivered_to),
         "delivered_at": _iso(finding.delivered_at),
         "digested_to": list(finding.digested_to),
+        "repeats": finding.repeats,
+        "feedback_factor": finding.feedback_factor,
         "detected_at": finding.detected_at.isoformat(),
         "history": [[at.isoformat(), status.value] for at, status in finding.history],
     }
@@ -268,6 +270,8 @@ def finding_from_dict(data: Mapping[str, Any]) -> Finding:
         delivered_to=tuple(data.get("delivered_to", ())),
         delivered_at=_parse(data.get("delivered_at")),
         digested_to=tuple(data.get("digested_to", ())),
+        repeats=int(data.get("repeats", 0)),
+        feedback_factor=float(data.get("feedback_factor", 1.0)),
         detected_at=datetime.fromisoformat(data["detected_at"]),
         history=[
             (datetime.fromisoformat(at), FindingStatus(status))

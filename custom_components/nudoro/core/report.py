@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from .models import FeedbackKind, Finding, FindingStatus
+from .scoring import explain_score
 from .store import FindingStore
 
 SHADOW_PERIOD: Final = timedelta(days=7)
@@ -48,6 +49,7 @@ def finding_details(finding: Finding) -> dict[str, Any]:
         "reason_data": dict(finding.reason_data),
         "areas": list(finding.areas),
         "entity_ids": list(finding.entity_ids),
+        "explanation": explain_score(finding),
     }
 
 

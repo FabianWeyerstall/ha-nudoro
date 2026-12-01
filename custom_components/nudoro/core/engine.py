@@ -116,6 +116,8 @@ class Engine:
                 self.store.feedback_counts(detector=finding.detector),
             ),
         )
+        finding.repeats = context.times_reported_recently
+        finding.feedback_factor = context.feedback_factor
         finding.score = score_finding(finding, context, self._weights)
         finding.tier = tier_for(finding.score, self._thresholds)
         transition(finding, FindingStatus.SCORED, at=now)
