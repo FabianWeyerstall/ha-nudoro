@@ -63,8 +63,10 @@ def build_snapshot(
         device_id: str | None = None
         device_name: str | None = None
         platform: str | None = None
+        entity_category: str | None = None
         if entry is not None:
             labels |= entry.labels
+            entity_category = entry.entity_category
             area_id = entry.area_id
             device_id = entry.device_id
             platform = entry.platform
@@ -90,6 +92,9 @@ def build_snapshot(
                 unit=state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
                 state_class=state.attributes.get("state_class"),
                 last_reported=state.last_reported,
+                entity_category=None
+                if entity_category is None
+                else str(entity_category),
             )
         )
     return HouseSnapshot(

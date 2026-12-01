@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from ..baseline import (
+    CLIMATE_DEVICE_CLASSES,
     BaselineReading,
     Deviation,
     daily_deviation,
@@ -123,8 +124,13 @@ class BaselineDetector:
         daily = deviation.kind != "hours"
         high = deviation.direction > 0
         unit = reading.unit or ""
-        consumption = entity is not None and entity.device_class in _CONSUMPTION_CLASSES
-        category = Category.ENERGY if consumption else Category.HOUSEHOLD
+        device_class = entity.device_class if entity else None
+        if device_class in _CONSUMPTION_CLASSES:
+            category = Category.ENERGY
+        elif device_class in CLIMATE_DEVICE_CLASSES:
+            category = Category.COMFORT
+        else:
+            category = Category.HOUSEHOLD
         start = self.day_threshold if daily else self.threshold
         strength = min(max(deviation.z - start, 0.0), 4.0) / 4.0
         if deviation.kind == "night":

@@ -47,6 +47,65 @@ _RELATIVE_FLOOR: Final = 0.10
 BASELINE_LABEL: Final = "nudoro_baseline"
 # Sensors watched without a label: consumption of power, energy, gas, water.
 BASELINE_DEVICE_CLASSES: Final = frozenset({"power", "energy", "gas", "water"})
+# Indoor climate is watched without a label too. Outdoor sensors follow the
+# weather and stay out.
+CLIMATE_DEVICE_CLASSES: Final = frozenset({"temperature", "humidity", "carbon_dioxide"})
+_OUTDOOR_PARTS: Final = (
+    "aussen",
+    "außen",
+    "outdoor",
+    "outside",
+    "draussen",
+    "draußen",
+    "garten",
+    "garden",
+    "terrasse",
+    "terrace",
+    "balkon",
+    "balcony",
+    "wetter",
+    "weather",
+    "dach",
+    "roof",
+    "carport",
+    "garage",
+    "pool",
+    "boden",
+    "soil",
+    "taupunkt",
+    "dew",
+    "gefühlt",
+    "feels",
+    "cpu",
+    "chip",
+    "processor",
+    "prozessor",
+    "intern",
+    "board",
+    "esp",
+)
+# Integrations that only bring weather data.
+_WEATHER_PLATFORMS: Final = frozenset(
+    {
+        "accuweather",
+        "brightsky",
+        "buienradar",
+        "dwd_weather_warnings",
+        "met",
+        "met_eireann",
+        "metoffice",
+        "open_meteo",
+        "openweathermap",
+        "pirateweather",
+        "smhi",
+        "tomorrowio",
+        "weatherflow",
+        "weatherflow_cloud",
+        "weatherkit",
+        "deutscher_wetterdienst",
+        "dwd",
+    }
+)
 
 # Generation, feed-in and storage follow the weather and the battery, not the
 # household. Their swings are normal and stay out unless labelled.
@@ -95,6 +154,7 @@ _MATERIAL: Final[Mapping[str, float]] = {
     "ft³": 0.7,
     "gal": 5.0,
     "CCF": 0.007,
+    "ppm": 300.0,
 }
 _DAILY_MATERIAL_FACTOR: Final = 4.0
 
@@ -405,9 +465,11 @@ def baseline_aggregation(
 ) -> Aggregation | None:
     """Return how to watch an entity's normal values, or None to leave it out.
 
-    Consumption sensors (power, energy, gas, water) are watched by default,
-    except generation, feed-in and storage. Any other sensor with statistics
-    is watched when it carries the ``nudoro_baseline`` label.
+    Watched by default: consumption (power, energy, gas, water) except
+    generation, feed-in and storage, and indoor climate (temperature,
+    humidity, CO2) except outdoor, weather and device-internal sensors. Any
+    other sensor with statistics is watched when it carries the
+    ``nudoro_baseline`` label.
     """
     if entity.domain != "sensor" or IGNORE_LABEL in entity.labels:
         return None
@@ -419,11 +481,34 @@ def baseline_aggregation(
         return None
     if BASELINE_LABEL in entity.labels:
         return aggregation
+    if entity.entity_category is not None:
+        return None
+    if entity.device_class in CLIMATE_DEVICE_CLASSES:
+        if aggregation is not Aggregation.MEAN or is_outdoor(entity):
+            return None
+        return aggregation
     if entity.device_class not in BASELINE_DEVICE_CLASSES:
         return None
     if _is_generation_or_storage(entity, snapshot):
         return None
     return aggregation
+
+
+def is_outdoor(entity: EntitySnapshot) -> bool:
+    """Return whether a sensor measures outdoors or inside a device."""
+    if entity.platform in _WEATHER_PLATFORMS:
+        return True
+    text = " ".join(
+        part
+        for part in (
+            entity.entity_id,
+            entity.name,
+            entity.device_name or "",
+            entity.area or "",
+        )
+        if part
+    ).lower()
+    return any(part in text for part in _OUTDOOR_PARTS)
 
 
 def _is_generation_or_storage(entity: EntitySnapshot, snapshot: HouseSnapshot) -> bool:

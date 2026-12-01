@@ -266,11 +266,11 @@ class TestSelection:
 
     def test_label_opts_in_and_out(self) -> None:
         snap = HouseSnapshot(now=NOW)
-        temperature = self.sensor("sensor.freezer_temp", device_class="temperature")
-        assert baseline_aggregation(temperature, snap) is None
+        pressure = self.sensor("sensor.pressure", device_class="pressure")
+        assert baseline_aggregation(pressure, snap) is None
         labelled = self.sensor(
-            "sensor.freezer_temp",
-            device_class="temperature",
+            "sensor.pressure",
+            device_class="pressure",
             labels=frozenset({BASELINE_LABEL}),
         )
         assert baseline_aggregation(labelled, snap) is Aggregation.MEAN
@@ -279,6 +279,56 @@ class TestSelection:
         assert baseline_aggregation(pv, snap) is Aggregation.MEAN
         ignored = self.sensor("sensor.fridge_power", labels=frozenset({IGNORE_LABEL}))
         assert baseline_aggregation(ignored, snap) is None
+
+    @pytest.mark.parametrize(
+        ("entity_id", "name", "watched"),
+        [
+            ("sensor.wohnzimmer_temperatur", "Wohnzimmer Temperatur", True),
+            ("sensor.gefriertruhe_temperatur", "Gefriertruhe", True),
+            ("sensor.bad_luftfeuchte", "Bad Feuchte", True),
+            ("sensor.aussentemperatur", "Außentemperatur", False),
+            ("sensor.wetterstation_temperature", "Wetterstation", False),
+            ("sensor.pool_temperatur", "Pool Wasser", False),
+            ("sensor.esp32_chip_temperature", "", False),
+        ],
+    )
+    def test_indoor_climate_by_default(
+        self, entity_id: str, name: str, watched: bool
+    ) -> None:
+        snap = HouseSnapshot(now=NOW)
+        device_class = "humidity" if "feuchte" in entity_id else "temperature"
+        sensor = self.sensor(entity_id, device_class=device_class, name=name)
+        assert (baseline_aggregation(sensor, snap) is not None) is watched
+
+    def test_weather_platforms_and_diagnostics_stay_out(self) -> None:
+        snap = HouseSnapshot(now=NOW)
+        weather = EntitySnapshot(
+            "sensor.home_temperature",
+            "5",
+            NOW,
+            device_class="temperature",
+            state_class="measurement",
+            platform="met",
+        )
+        assert baseline_aggregation(weather, snap) is None
+        diagnostic = EntitySnapshot(
+            "sensor.plug_power",
+            "5",
+            NOW,
+            device_class="power",
+            state_class="measurement",
+            entity_category="diagnostic",
+        )
+        assert baseline_aggregation(diagnostic, snap) is None
+        garden_room = EntitySnapshot(
+            "sensor.room_temperature",
+            "5",
+            NOW,
+            device_class="temperature",
+            state_class="measurement",
+            area="Garten",
+        )
+        assert baseline_aggregation(garden_room, snap) is None
 
     def test_needs_statistics(self) -> None:
         snap = HouseSnapshot(now=NOW)
