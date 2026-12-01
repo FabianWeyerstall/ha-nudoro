@@ -100,7 +100,7 @@
         "nobody_home_open": "Nobody home and something open",
         "battery_low": "Battery low",
         "unavailable": "Device silent for hours",
-        "baseline": "Far from normal values (consumption and labelled sensors)",
+        "baseline": "Far from normal (consumption and indoor climate)",
         "appliance_done": "Appliance done (washing machine, dryer, dishwasher)",
         "expected_run_missing": "Daily run missing (label nudoro_daily_run)",
         "stale": "Sensor stuck (battery temperature or humidity sensor sends nothing for 12 h)",

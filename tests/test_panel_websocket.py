@@ -48,6 +48,8 @@ async def test_overview(
     assert response["success"]
     result = response["result"]
     assert result["shadow_mode"] is True
+    assert result["coverage"]["openings"] >= 1
+    assert result["delivery"]["recipients"] == []
     assert [d["id"] for d in result["detectors"]] == list(DETECTOR_IDS)
     [finding] = result["open"]
     assert finding["key"] == f"nobody_home_open:{DOOR}"

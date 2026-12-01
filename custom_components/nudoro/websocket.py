@@ -83,6 +83,7 @@ def build_overview(runtime: NudoroRuntime) -> dict[str, Any]:
             finding_details(f) for f in recent_findings(store, now)[:MAX_LOG_ENTRIES]
         ],
         "baseline": runtime.baseline.status(),
+        "coverage": runtime.coverage(),
         "delivery": runtime.delivery_status(),
     }
 

@@ -58,6 +58,7 @@ from .const import (
     WEATHER_REFRESH_INTERVAL,
     signal_updated,
 )
+from .core.coverage import coverage
 from .core.delivery import (
     DEFAULT_DAILY_BUDGET,
     DEFAULT_DIGEST_TIME,
@@ -319,6 +320,22 @@ class NudoroRuntime:
         await self.async_clear_notifications(finding)
         finding.delivered_to = ()
         self.async_store_changed()
+
+    def coverage(self) -> dict[str, Any]:
+        """Return what Nudoro watches in this home on its own."""
+        snapshot = build_snapshot(self.hass, dt_util.utcnow(), None)
+        result = coverage(snapshot)
+        outdoor = self.baseline.outdoor_entity
+        result["outdoor"] = (
+            None
+            if outdoor is None
+            else (state.name if (state := self.hass.states.get(outdoor)) else outdoor)
+        )
+        result["weather_sensitive"] = [
+            state.name if (state := self.hass.states.get(entity_id)) else entity_id
+            for entity_id in self.baseline.status()["weather_sensitive"]
+        ]
+        return result
 
     def delivery_status(self) -> dict[str, Any]:
         """Return a summary for the panel and diagnostics."""
