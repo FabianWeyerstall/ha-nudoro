@@ -100,22 +100,72 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         {
             CONF_SHADOW_MODE: False,
             CONF_DETECTORS: ["battery_low"],
-            CONF_DIGEST_TIME: "18:30:00",
-            CONF_QUIET_START: "23:00:00",
-            CONF_QUIET_END: "06:30:00",
-            CONF_DAILY_BUDGET: 3.0,
+            "delivery": {
+                CONF_DIGEST_TIME: "18:30:00",
+                CONF_QUIET_START: "23:00:00",
+                CONF_QUIET_END: "06:30:00",
+                CONF_DAILY_BUDGET: 3.0,
+            },
+            "devices": {
+                "outdoor_entity": "sensor.aussentemperatur",
+                "daily_run_entities": ["switch.pool_pump"],
+                "ignored_entities": ["sensor.noisy"],
+                "appliance_entities": [],
+            },
         },
     )
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_DETECTORS] == ["battery_low"]
     assert entry.options[CONF_DAILY_BUDGET] == 3
+    assert entry.options["outdoor_entity"] == "sensor.aussentemperatur"
+    # Empty lists are not stored; sections are stored flat.
+    assert "appliance_entities" not in entry.options
+    assert "devices" not in entry.options
     runtime = entry.runtime_data
     assert runtime.shadow_mode is False
     assert [d.id for d in runtime.detectors] == ["battery_low"]
     assert runtime.rules.digest_time.isoformat() == "18:30:00"
     assert runtime.rules.quiet_start.isoformat() == "23:00:00"
     assert runtime.rules.daily_budget == 3
+    # Devices chosen in the options work like labels.
+    assert runtime.extra_labels["switch.pool_pump"] == frozenset({"nudoro_daily_run"})
+    assert runtime.extra_labels["sensor.noisy"] == frozenset({"nudoro_ignore"})
+    assert runtime.baseline.configured_outdoor == "sensor.aussentemperatur"
+
+
+async def test_options_suggest_the_outdoor_thermometer(hass: HomeAssistant) -> None:
+    """The form proposes the thermometer Nudoro found; saving confirms it."""
+    hass.states.async_set(
+        "sensor.aussentemperatur",
+        "4",
+        {
+            "device_class": "temperature",
+            "state_class": "measurement",
+            "friendly_name": "Außentemperatur",
+        },
+    )
+    hass.states.async_set(
+        "sensor.wohnzimmer_temperatur",
+        "21",
+        {"device_class": "temperature", "state_class": "measurement"},
+    )
+    entry = MockConfigEntry(domain=DOMAIN, options={CONF_SHADOW_MODE: True})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    candidates = entry.runtime_data.outdoor_candidates()
+    assert candidates[0] == {
+        "entity_id": "sensor.aussentemperatur",
+        "name": "Außentemperatur",
+        "suggested": True,
+    }
+    assert candidates[1]["suggested"] is False
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    schema = result["data_schema"].schema
+    devices = next(value for key, value in schema.items() if key == "devices")
+    outdoor = next(key for key in devices.schema.schema if key == "outdoor_entity")
+    assert outdoor.description["suggested_value"] == "sensor.aussentemperatur"
 
 
 async def test_old_entries_get_the_baseline_detector(hass: HomeAssistant) -> None:

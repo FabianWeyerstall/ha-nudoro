@@ -75,9 +75,14 @@ def _hour_values(
 class BaselineSource:
     """Keeps the profiles and recent hours of all watched sensors."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
-        """Start empty; nothing is read until a refresh."""
+    def __init__(self, hass: HomeAssistant, outdoor_entity: str | None = None) -> None:
+        """Start empty; nothing is read until a refresh.
+
+        ``outdoor_entity`` is the thermometer chosen in the options. Without
+        it, Nudoro picks the best candidate and offers it as a suggestion.
+        """
         self.hass = hass
+        self.configured_outdoor = outdoor_entity
         self._watched: dict[str, Aggregation] = {}
         self._units: dict[str, str | None] = {}
         self._profiles: dict[str, Profile] = {}
@@ -120,6 +125,7 @@ class BaselineSource:
             "ready": ready,
             "learning": len(self._watched) - ready,
             "outdoor_entity": self.outdoor_entity,
+            "outdoor_confirmed": self.configured_outdoor is not None,
             "weather_sensitive": sorted(self._models),
             "profiled_at": None
             if self.profiled_at is None
@@ -196,11 +202,14 @@ class BaselineSource:
                 days[entity_id] = _day_values(rows.get(entity_id, []), "change")
         self._days = days
 
-        candidates = sorted(
-            entity.entity_id
-            for entity in snapshot.entities
-            if is_outdoor_thermometer(entity)
-        )
+        if self.configured_outdoor:
+            candidates = [self.configured_outdoor]
+        else:
+            candidates = sorted(
+                entity.entity_id
+                for entity in snapshot.entities
+                if is_outdoor_thermometer(entity)
+            )
         best: tuple[str | None, dict[date, float]] = (None, {})
         for chunk in _chunks(candidates, _CHUNK):
             rows = await self._async_read(
