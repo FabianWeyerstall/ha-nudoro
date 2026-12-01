@@ -44,6 +44,25 @@ def _battery(data: Mapping[str, Any], language: str) -> str:
     return f"{data['entity']}: battery at {data['level']} %"
 
 
+_KINDS: Final[Mapping[str, Mapping[str, str]]] = {
+    "en": {
+        "moisture": "water",
+        "smoke": "smoke",
+        "gas": "gas",
+        "carbon_monoxide": "carbon monoxide",
+        "heat": "heat",
+        "safety": "safety",
+    },
+    "de": {
+        "moisture": "Wasser",
+        "smoke": "Rauch",
+        "gas": "Gas",
+        "carbon_monoxide": "Kohlenmonoxid",
+        "heat": "Hitze",
+        "safety": "Sicherheit",
+    },
+}
+
 _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
     "en": {
         "window_rain": lambda d: (
@@ -81,6 +100,41 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"{_amount(d, 'expected', 'en')})"
         ),
         "stale": lambda d: f"{d['entity']} has sent no new value for {d['hours']} h",
+        "baseline_season_high": lambda d: (
+            f"{d['entity']}: last 7 days more than usual for this time of year "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_season_low": lambda d: (
+            f"{d['entity']}: last 7 days less than usual for this time of year "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_weather_high": lambda d: (
+            f"{d['entity']}: last 7 days more than usual for this weather "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "baseline_weather_low": lambda d: (
+            f"{d['entity']}: last 7 days less than usual for this weather "
+            f"({_amount(d, 'value', 'en')} instead of about "
+            f"{_amount(d, 'expected', 'en')})"
+        ),
+        "heating_window": lambda d: (
+            f"{d['area']}: heating while {d['window']} has been open for "
+            f"{d['minutes']} min"
+        ),
+        "heating_ineffective": lambda d: (
+            f"{d['entity']}: heating for {d['hours']} h, but the room stays at "
+            f"{_number(d['current'], 'en')} °C"
+        ),
+        "safety_alarm": lambda d: (
+            f"Alarm: {d['entity']} ({_KINDS['en'].get(d['kind'], d['kind'])})"
+        ),
+        "motion_away": lambda d: f"Nobody is home, but {d['entity']} saw motion",
+        "cooling_continuous": lambda d: (
+            f"{d['entity']} has been cooling non-stop for {d['minutes']} min"
+        ),
         "appliance_done": lambda d: f"{d['entity']} is done",
         "expected_run_missing": lambda d: (
             f"{d['entity']} has not run for {d['hours']} h, it should daily"
@@ -123,6 +177,43 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "stale": lambda d: (
             f"{d['entity']} sendet seit {d['hours']} h keinen neuen Wert"
+        ),
+        "baseline_season_high": lambda d: (
+            f"{d['entity']}: letzte 7 Tage mehr als für diese Jahreszeit üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_season_low": lambda d: (
+            f"{d['entity']}: letzte 7 Tage weniger als für diese Jahreszeit üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_weather_high": lambda d: (
+            f"{d['entity']}: letzte 7 Tage mehr als für dieses Wetter üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "baseline_weather_low": lambda d: (
+            f"{d['entity']}: letzte 7 Tage weniger als für dieses Wetter üblich "
+            f"({_amount(d, 'value', 'de')} statt etwa "
+            f"{_amount(d, 'expected', 'de')})"
+        ),
+        "heating_window": lambda d: (
+            f"{d['area']}: Heizung läuft, {d['window']} ist seit "
+            f"{d['minutes']} min offen"
+        ),
+        "heating_ineffective": lambda d: (
+            f"{d['entity']}: Heizung läuft seit {d['hours']} h, der Raum bleibt "
+            f"bei {_number(d['current'], 'de')} °C"
+        ),
+        "safety_alarm": lambda d: (
+            f"Alarm: {d['entity']} ({_KINDS['de'].get(d['kind'], d['kind'])})"
+        ),
+        "motion_away": lambda d: (
+            f"Niemand ist zu Hause, aber {d['entity']} meldet Bewegung"
+        ),
+        "cooling_continuous": lambda d: (
+            f"{d['entity']} kühlt seit {d['minutes']} min ohne Pause, Tür offen?"
         ),
         "appliance_done": lambda d: f"{d['entity']} ist fertig",
         "expected_run_missing": lambda d: (

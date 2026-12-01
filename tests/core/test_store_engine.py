@@ -203,6 +203,8 @@ class TestEngine:
                 since=timedelta(hours=9),
             ),
             entity("person.a", "not_home"),
+            entity("binary_sensor.smoke", "on", device_class="smoke"),
+            entity("binary_sensor.hall_motion", "on", device_class="motion"),
             rain_in=RAIN,
         )
         result = Engine(FindingStore()).run(snap, build_detectors(DETECTOR_IDS))
@@ -212,6 +214,9 @@ class TestEngine:
             "appliance_done",
             "expected_run_missing",
             "stale",
+            "heating_window",
+            "heating_ineffective",
+            "cooling_continuous",
         }
 
 

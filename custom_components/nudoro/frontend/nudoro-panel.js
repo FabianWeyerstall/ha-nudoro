@@ -66,6 +66,32 @@ const STRINGS = {
     baselineLearning: "still learning",
     baselineNoRecorder: "Needs the recorder with long-term statistics.",
     addRecipient: "Add recipient",
+    coverageTitle: "Watched automatically",
+    coverageText: "No labels or rules needed. Nudoro found in your home:",
+    cov_alarms: "water, smoke and gas detectors",
+    cov_motion: "motion sensors",
+    cov_openings: "windows, doors and gates",
+    cov_batteries: "batteries",
+    cov_availability: "devices checked for silence",
+    cov_consumption: "consumption sensors with normal values",
+    cov_climate: "indoor climate sensors with normal values",
+    cov_thermostats: "thermostats",
+    cov_appliances: "appliances (done)",
+    cov_daily_runs: "daily runs",
+    cov_cooling: "fridges and freezers",
+    outdoorFound: "Outdoor thermometer:",
+    outdoorSuggested: "Suggested outdoor thermometer:",
+    outdoorConfirmed: "confirmed",
+    outdoorMissing: "No outdoor thermometer found. Pick one so consumption can be checked against the weather:",
+    confirm: "Confirm",
+    chooseOther: "Choose another …",
+    noOutdoor: "None",
+    ignore: "Ignore device",
+    ignoreConfirm: "Really never look at it again?",
+    ignoredTitle: "Ignored:",
+    watchAgain: "watch again",
+    weatherSensitive: "Follow the weather:",
+    thermostatsNoArea: "thermostats without an area: assign areas so open windows can be matched",
   },
   de: {
     title: "Nudoro",
@@ -130,6 +156,32 @@ const STRINGS = {
     baselineLearning: "lernen noch",
     baselineNoRecorder: "Braucht den Recorder mit Langzeitstatistik.",
     addRecipient: "Empfänger hinzufügen",
+    coverageTitle: "Automatisch beobachtet",
+    coverageText: "Ohne Labels und Regeln. Das hat Nudoro bei dir gefunden:",
+    cov_alarms: "Wasser-, Rauch- und Gasmelder",
+    cov_motion: "Bewegungsmelder",
+    cov_openings: "Fenster, Türen und Tore",
+    cov_batteries: "Batterien",
+    cov_availability: "Geräte, die sich melden müssen",
+    cov_consumption: "Verbrauchssensoren mit Normalwerten",
+    cov_climate: "Raumklima-Sensoren mit Normalwerten",
+    cov_thermostats: "Thermostate",
+    cov_appliances: "Geräte mit „fertig“",
+    cov_daily_runs: "tägliche Läufe",
+    cov_cooling: "Kühl- und Gefriergeräte",
+    outdoorFound: "Außenthermometer:",
+    outdoorSuggested: "Vorschlag Außenthermometer:",
+    outdoorConfirmed: "bestätigt",
+    outdoorMissing: "Kein Außenthermometer gefunden. Wähle eines, damit Verbräuche wetterbereinigt geprüft werden:",
+    confirm: "Bestätigen",
+    chooseOther: "Anderes wählen …",
+    noOutdoor: "Keins",
+    ignore: "Gerät ignorieren",
+    ignoreConfirm: "Wirklich nie mehr beachten?",
+    ignoredTitle: "Ignoriert:",
+    watchAgain: "wieder beobachten",
+    weatherSensitive: "Folgen dem Wetter:",
+    thermostatsNoArea: "Thermostate ohne Bereich: Bereiche zuweisen, damit offene Fenster zugeordnet werden",
   },
 };
 
@@ -178,11 +230,16 @@ const DETECTORS = {
     unavailable: ["Not reporting", "Watched devices silent for 6 h"],
     baseline: [
       "Far from normal",
-      "Consumption and labelled sensors: 3 h in a row or a whole day far off their usual values",
+      "Consumption and indoor climate: 3 h, a day, a week or the night base load far off the usual",
     ],
     appliance_done: ["Appliance done", "Washing machine, dryer or dishwasher finished (power sensor)"],
     expected_run_missing: ["Daily run missing", "Entities labelled nudoro_daily_run that stayed off for 26 h"],
     stale: ["Sensor stuck", "Battery temperature or humidity sensors that send nothing for 12 h"],
+    heating_window: ["Heating, window open", "A thermostat heats while a window in its area has been open 10 min"],
+    heating_ineffective: ["Heating without effect", "A thermostat heats for 2 h and the room does not get warmer"],
+    safety_alarm: ["Safety alarm", "Water, smoke, gas, carbon monoxide or heat sensor on – always critical"],
+    motion_away: ["Motion while away", "Indoor motion while every person is away"],
+    cooling_continuous: ["Cooling non-stop", "Fridge or freezer compressor runs three times as long as usual"],
   },
   de: {
     window_rain: ["Fenster und Regen", "Fenster offen, Regen im Anmarsch"],
@@ -192,11 +249,16 @@ const DETECTORS = {
     unavailable: ["Meldet sich nicht", "Überwachte Geräte seit 6 h still"],
     baseline: [
       "Abweichung vom Normalwert",
-      "Verbrauch und markierte Sensoren: 3 h am Stück oder ein ganzer Tag weit weg vom Üblichen",
+      "Verbrauch und Raumklima: 3 h, ein Tag, eine Woche oder die Grundlast nachts weit weg vom Üblichen",
     ],
     appliance_done: ["Gerät fertig", "Waschmaschine, Trockner oder Spülmaschine ist durch (Leistungssensor)"],
     expected_run_missing: ["Täglicher Lauf blieb aus", "Mit nudoro_daily_run markiert und seit 26 h aus"],
     stale: ["Sensor hängt", "Batterie-Temperatur- oder Feuchtesensoren, die 12 h nichts senden"],
+    heating_window: ["Heizen bei offenem Fenster", "Thermostat heizt, ein Fenster im selben Bereich ist seit 10 min offen"],
+    heating_ineffective: ["Heizung ohne Wirkung", "Thermostat heizt seit 2 h, der Raum wird nicht wärmer"],
+    safety_alarm: ["Sicherheitsalarm", "Wasser-, Rauch-, Gas-, CO- oder Hitzemelder an – immer kritisch"],
+    motion_away: ["Bewegung bei Abwesenheit", "Bewegung im Haus, während alle weg sind"],
+    cooling_continuous: ["Kühlt ohne Pause", "Kompressor von Kühl- oder Gefriergerät läuft dreimal so lang wie sonst"],
   },
 };
 
@@ -228,6 +290,20 @@ const REASONS = {
     baseline_night_high: (d) =>
       `${d.entity}: base load last night higher than usual (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     stale: (d) => `${d.entity} has sent no new value for ${d.hours} h`,
+    baseline_season_high: (d) =>
+      `${d.entity}: last 7 days more than usual for this time of year (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_season_low: (d) =>
+      `${d.entity}: last 7 days less than usual for this time of year (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_weather_high: (d) =>
+      `${d.entity}: last 7 days more than usual for this weather (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    baseline_weather_low: (d) =>
+      `${d.entity}: last 7 days less than usual for this weather (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
+    safety_alarm: (d) => `Alarm: ${d.entity} (${({ moisture: "water", carbon_monoxide: "carbon monoxide" })[d.kind] || d.kind})`,
+    motion_away: (d) => `Nobody is home, but ${d.entity} saw motion`,
+    cooling_continuous: (d) => `${d.entity} has been cooling non-stop for ${d.minutes} min`,
+    heating_window: (d) => `${d.area}: heating while ${d.window} has been open for ${d.minutes} min`,
+    heating_ineffective: (d) =>
+      `${d.entity}: heating for ${d.hours} h, but the room stays at ${num(d.current, "en")} °C`,
     appliance_done: (d) => `${d.entity} is done`,
     expected_run_missing: (d) => `${d.entity} has not run for ${d.hours} h, it should daily`,
   },
@@ -251,6 +327,21 @@ const REASONS = {
     baseline_night_high: (d) =>
       `${d.entity}: Grundlast letzte Nacht höher als sonst (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     stale: (d) => `${d.entity} sendet seit ${d.hours} h keinen neuen Wert`,
+    baseline_season_high: (d) =>
+      `${d.entity}: letzte 7 Tage mehr als für diese Jahreszeit üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_season_low: (d) =>
+      `${d.entity}: letzte 7 Tage weniger als für diese Jahreszeit üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_weather_high: (d) =>
+      `${d.entity}: letzte 7 Tage mehr als für dieses Wetter üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    baseline_weather_low: (d) =>
+      `${d.entity}: letzte 7 Tage weniger als für dieses Wetter üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
+    safety_alarm: (d) =>
+      `Alarm: ${d.entity} (${({ moisture: "Wasser", smoke: "Rauch", gas: "Gas", carbon_monoxide: "Kohlenmonoxid", heat: "Hitze", safety: "Sicherheit" })[d.kind] || d.kind})`,
+    motion_away: (d) => `Niemand ist zu Hause, aber ${d.entity} meldet Bewegung`,
+    cooling_continuous: (d) => `${d.entity} kühlt seit ${d.minutes} min ohne Pause, Tür offen?`,
+    heating_window: (d) => `${d.area}: Heizung läuft, ${d.window} ist seit ${d.minutes} min offen`,
+    heating_ineffective: (d) =>
+      `${d.entity}: Heizung läuft seit ${d.hours} h, der Raum bleibt bei ${num(d.current, "de")} °C`,
     appliance_done: (d) => `${d.entity} ist fertig`,
     expected_run_missing: (d) => `${d.entity} lief seit ${d.hours} h nicht, sollte täglich`,
   },
@@ -287,6 +378,7 @@ class NudoroPanel extends HTMLElement {
     this._error = null;
     this._busy = new Set();
     this.shadowRoot.addEventListener("click", (event) => this._onClick(event));
+    this.shadowRoot.addEventListener("change", (event) => this._onChange(event));
   }
 
   set hass(hass) {
@@ -367,6 +459,25 @@ class NudoroPanel extends HTMLElement {
     await this._load();
   }
 
+  async _setOption(type, payload) {
+    try {
+      await this._hass.callWS({ type, ...payload });
+    } catch (err) {
+      this._error = err?.message || String(err);
+    }
+    // The integration reloads; give it a moment before reading again.
+    setTimeout(() => this._load(), 1500);
+  }
+
+  _onChange(event) {
+    const target = event.target.closest("[data-change]");
+    if (target?.dataset.change === "outdoor" && target.value !== "") {
+      this._setOption("nudoro/set_outdoor", {
+        entity_id: target.value === "-" ? null : target.value,
+      });
+    }
+  }
+
   _onClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) {
@@ -394,6 +505,18 @@ class NudoroPanel extends HTMLElement {
       this._act("nudoro/snooze", id, { minutes: 60 });
     } else if (action === "restore") {
       this._act("nudoro/restore", id);
+    } else if (action === "ignore") {
+      if (this._confirmIgnore !== id) {
+        this._confirmIgnore = id;
+        this._render();
+        return;
+      }
+      this._confirmIgnore = null;
+      this._setOption("nudoro/ignore", { entity_id: value });
+    } else if (action === "unignore") {
+      this._setOption("nudoro/ignore", { entity_id: value, ignore: false });
+    } else if (action === "confirm-outdoor") {
+      this._setOption("nudoro/set_outdoor", { entity_id: value });
     } else if (action === "send-digest") {
       this._sendDigest();
     } else if (action === "options") {
@@ -579,6 +702,13 @@ class NudoroPanel extends HTMLElement {
     } else if (mode === "hidden") {
       actions += action("restore", "mdi:eye-outline", "restore");
     }
+    const target = (f.entity_ids || [])[0];
+    if (target && mode !== "hidden") {
+      const asking = this._confirmIgnore === f.uid;
+      actions += `<button class="chip ${asking ? "selected annoying" : ""}" data-action="ignore"
+        data-id="${escapeHtml(f.uid)}" data-value="${escapeHtml(target)}">
+        <ha-icon icon="mdi:eye-off-outline"></ha-icon>${escapeHtml(this._t(asking ? "ignoreConfirm" : "ignore"))}</button>`;
+    }
     const score = f.score === null || f.score === undefined ? "" : Math.round(f.score * 100);
     return `
       <div class="card ${f.severity === "critical" ? "critical" : ""}">
@@ -622,8 +752,63 @@ class NudoroPanel extends HTMLElement {
           </div>`;
       })
       .join("");
-    return `${cards}<button class="link" data-action="options">${escapeHtml(this._t("editDetectors"))}</button>
+    return `${this._renderCoverage(data.coverage)}${cards}<button class="link" data-action="options">${escapeHtml(this._t("editDetectors"))}</button>
       ${this._renderDelivery(data)}`;
+  }
+
+  _renderCoverage(cov) {
+    if (!cov) {
+      return "";
+    }
+    const keys = ["alarms", "motion", "openings", "batteries", "availability", "consumption", "climate", "thermostats", "appliances", "cooling", "daily_runs"];
+    const items = keys
+      .filter((k) => cov[k])
+      .map((k) => `<span class="cov"><b>${cov[k]}</b> ${escapeHtml(this._t(`cov_${k}`))}</span>`)
+      .join("");
+    const notes = [this._renderOutdoor(cov)];
+    if (cov.weather_sensitive?.length) {
+      notes.push(`${escapeHtml(this._t("weatherSensitive"))} ${escapeHtml(cov.weather_sensitive.join(", "))}`);
+    }
+    const noArea = cov.thermostats - cov.thermostats_with_area;
+    if (noArea > 0) {
+      notes.push(`${noArea} ${escapeHtml(this._t("thermostatsNoArea"))}`);
+    }
+    if (cov.ignored?.length) {
+      const names = cov.ignored
+        .map(
+          (id) => `${escapeHtml(this._hass?.states?.[id]?.attributes?.friendly_name || id)}
+            <button class="link inline" data-action="unignore" data-value="${escapeHtml(id)}">${escapeHtml(this._t("watchAgain"))}</button>`,
+        )
+        .join(" · ");
+      notes.push(`${escapeHtml(this._t("ignoredTitle"))} ${names}`);
+    }
+    return `<div class="card coverage"><div class="card-title">${escapeHtml(this._t("coverageTitle"))}</div>
+      <div class="meta">${escapeHtml(this._t("coverageText"))}</div>
+      <div class="covs">${items}</div>
+      ${notes.map((n) => `<div class="meta">${n}</div>`).join("")}</div>`;
+  }
+
+  _renderOutdoor(cov) {
+    const candidates = cov.outdoor_candidates || [];
+    const options = [`<option value="">${escapeHtml(this._t("chooseOther"))}</option>`]
+      .concat(
+        candidates
+          .filter((c) => c.entity_id !== cov.outdoor_entity)
+          .map((c) => `<option value="${escapeHtml(c.entity_id)}">${escapeHtml(c.name)}</option>`),
+      )
+      .concat(cov.outdoor_confirmed ? [`<option value="-">${escapeHtml(this._t("noOutdoor"))}</option>`] : [])
+      .join("");
+    const select = candidates.length ? `<select class="pick" data-change="outdoor">${options}</select>` : "";
+    if (!cov.outdoor_entity) {
+      return `${escapeHtml(this._t("outdoorMissing"))} ${select}`;
+    }
+    const name = `<b>${escapeHtml(cov.outdoor || cov.outdoor_entity)}</b>`;
+    if (cov.outdoor_confirmed) {
+      return `${escapeHtml(this._t("outdoorFound"))} ${name} <span class="tag on">${escapeHtml(this._t("outdoorConfirmed"))}</span> ${select}`;
+    }
+    return `${escapeHtml(this._t("outdoorSuggested"))} ${name}
+      <button class="chip" data-action="confirm-outdoor" data-value="${escapeHtml(cov.outdoor_entity)}">
+      <ha-icon icon="mdi:check"></ha-icon>${escapeHtml(this._t("confirm"))}</button> ${select}`;
   }
 
   _renderBaseline(baseline) {
@@ -715,6 +900,12 @@ const STYLES = `
   .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
   .row .grow { flex: 1; }
   .facts { margin-top: 8px; }
+  .coverage .card-title { font-weight: 500; margin-bottom: 4px; }
+  .covs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; }
+  .cov { font-size: 14px; }
+  .coverage .meta { margin-top: 6px; line-height: 2; }
+  .pick { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--divider-color);
+    background: var(--card-background-color); color: var(--primary-text-color); }
   .link.inline { padding: 4px 0; margin: 0; }
   .subtitle { font-size: 13px; opacity: 0.8; margin-left: 8px; }
   .icon-button {

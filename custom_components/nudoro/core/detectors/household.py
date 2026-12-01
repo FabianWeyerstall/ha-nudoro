@@ -176,3 +176,106 @@ class ExpectedRunMissingDetector:
             return True
         value = entity.numeric
         return value is not None and value > 0
+
+
+# Fridges and freezers are found by name, or by this label on the power sensor.
+COOLING_LABEL: Final = "nudoro_cooling"
+_COOLING_WORDS: Final = re.compile(
+    r"kühl|kuehl|fridge|refrigerator|gefrier|freezer|tiefkühl|tiefkuehl"
+)
+
+
+def is_cooling(entity: EntitySnapshot) -> bool:
+    """Return whether a power sensor belongs to a fridge or freezer."""
+    if entity.domain != "sensor" or entity.device_class != "power":
+        return False
+    if IGNORE_LABEL in entity.labels:
+        return False
+    if COOLING_LABEL in entity.labels:
+        return True
+    text = f"{entity.entity_id} {entity.name} {entity.device_name or ''}".lower()
+    return bool(_COOLING_WORDS.search(text))
+
+
+@dataclass
+class _Compressor:
+    running_since: datetime | None = None
+    runs: list[timedelta] = field(default_factory=list)
+
+
+@dataclass
+class CoolingContinuousDetector:
+    """Reports a fridge or freezer whose compressor does not stop.
+
+    A compressor normally cycles. Nudoro learns how long a run usually takes
+    (the median of the last runs) and reports a run three times as long, at
+    least ``min_alarm``. Before it has seen ``min_runs`` runs, only a run of
+    ``unlearned_alarm`` counts. Typical causes: a door not shut, a worn seal,
+    a defect.
+    """
+
+    id: str = "cooling_continuous"
+    run_watts: float = 20.0
+    factor: float = 3.0
+    min_alarm: timedelta = timedelta(minutes=90)
+    unlearned_alarm: timedelta = timedelta(hours=4)
+    min_runs: int = 5
+    keep_runs: int = 20
+    _state: dict[str, _Compressor] = field(default_factory=dict, repr=False)
+
+    def evaluate(
+        self, snapshot: HouseSnapshot, open_keys: frozenset[str]
+    ) -> list[Finding]:
+        """Return a finding for every compressor that runs far too long."""
+        now = snapshot.now
+        findings: list[Finding] = []
+        seen: set[str] = set()
+        for entity in snapshot.entities:
+            if not is_cooling(entity):
+                continue
+            seen.add(entity.entity_id)
+            state = self._state.setdefault(entity.entity_id, _Compressor())
+            watts = _watts(entity)
+            if watts is None:
+                continue
+            if watts < self.run_watts:
+                if state.running_since is not None:
+                    state.runs = [*state.runs, now - state.running_since][
+                        -self.keep_runs :
+                    ]
+                    state.running_since = None
+                continue
+            if state.running_since is None:
+                state.running_since = now
+                continue
+            running = now - state.running_since
+            if running < self.alarm_after(state):
+                continue
+            minutes = int(running.total_seconds() // 60)
+            findings.append(
+                entity_finding(
+                    self.id,
+                    entity,
+                    category=Category.HOUSEHOLD,
+                    reason=(
+                        f"{entity.owner_name} has been cooling non-stop "
+                        f"for {minutes} min"
+                    ),
+                    reason_data={"minutes": minutes},
+                    urgency=0.6,
+                    importance=0.7,
+                    detected_at=state.running_since,
+                    name=entity.owner_name,
+                )
+            )
+        for entity_id in set(self._state) - seen:
+            del self._state[entity_id]
+        return findings
+
+    def alarm_after(self, state: _Compressor) -> timedelta:
+        """Return how long a run may last before it is a finding."""
+        if len(state.runs) < self.min_runs:
+            return self.unlearned_alarm
+        runs = sorted(state.runs)
+        typical = runs[len(runs) // 2]
+        return max(typical * self.factor, self.min_alarm)
