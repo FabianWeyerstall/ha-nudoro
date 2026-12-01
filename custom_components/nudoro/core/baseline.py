@@ -52,7 +52,8 @@ BASELINE_DEVICE_CLASSES: Final = frozenset({"power", "energy", "gas", "water"})
 # Indoor climate is watched without a label too. Outdoor sensors follow the
 # weather and stay out.
 CLIMATE_DEVICE_CLASSES: Final = frozenset({"temperature", "humidity", "carbon_dioxide"})
-_OUTDOOR_PARTS: Final = (
+# Words that put a sensor outside the living space.
+_OUTSIDE_PARTS: Final = (
     "aussen",
     "außen",
     "outdoor",
@@ -70,8 +71,13 @@ _OUTDOOR_PARTS: Final = (
     "dach",
     "roof",
     "carport",
+    "einfahrt",
+    "driveway",
     "garage",
     "pool",
+)
+# Words for readings that are not room climate.
+_NOT_ROOM_PARTS: Final = (
     "boden",
     "soil",
     "taupunkt",
@@ -83,8 +89,6 @@ _OUTDOOR_PARTS: Final = (
     "processor",
     "prozessor",
     "intern",
-    "board",
-    "esp",
 )
 # Integrations that only bring weather data.
 _WEATHER_PLATFORMS: Final = frozenset(
@@ -547,11 +551,8 @@ def is_outdoor_thermometer(entity: EntitySnapshot) -> bool:
     )
 
 
-def is_outdoor(entity: EntitySnapshot) -> bool:
-    """Return whether a sensor measures outdoors or inside a device."""
-    if entity.platform in _WEATHER_PLATFORMS:
-        return True
-    text = " ".join(
+def _text(entity: EntitySnapshot) -> str:
+    return " ".join(
         part
         for part in (
             entity.entity_id,
@@ -561,7 +562,19 @@ def is_outdoor(entity: EntitySnapshot) -> bool:
         )
         if part
     ).lower()
-    return any(part in text for part in _OUTDOOR_PARTS)
+
+
+def is_outside(entity: EntitySnapshot) -> bool:
+    """Return whether a sensor sits outside the living space (name or area)."""
+    return any(part in _text(entity) for part in _OUTSIDE_PARTS)
+
+
+def is_outdoor(entity: EntitySnapshot) -> bool:
+    """Return whether a sensor measures outdoors, the weather or a device."""
+    if entity.platform in _WEATHER_PLATFORMS:
+        return True
+    text = _text(entity)
+    return any(part in text for part in (*_OUTSIDE_PARTS, *_NOT_ROOM_PARTS))
 
 
 def _is_generation_or_storage(entity: EntitySnapshot, snapshot: HouseSnapshot) -> bool:

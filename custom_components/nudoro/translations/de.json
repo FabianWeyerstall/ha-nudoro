@@ -105,7 +105,9 @@
         "expected_run_missing": "Täglicher Lauf blieb aus (Label nudoro_daily_run)",
         "stale": "Sensor hängt (Batterie-Temperatur- oder Feuchtesensor sendet 12 h nichts)",
         "heating_window": "Heizen bei offenem Fenster (gleicher Bereich)",
-        "heating_ineffective": "Heizung läuft, Raum wird nicht warm"
+        "heating_ineffective": "Heizung läuft, Raum wird nicht warm",
+        "safety_alarm": "Sicherheitsalarm (Wasser, Rauch, Gas, CO, Hitze)",
+        "motion_away": "Bewegung, obwohl niemand zu Hause ist"
       }
     },
     "categories": {

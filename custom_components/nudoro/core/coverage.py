@@ -16,6 +16,7 @@ from .detectors.device_health import (
 )
 from .detectors.household import DAILY_RUN_LABEL, is_appliance
 from .detectors.openings import _BINARY_SENSOR_KINDS, _COVER_KINDS
+from .detectors.security import ALARM_DEVICE_CLASSES
 from .snapshot import HouseSnapshot
 
 
@@ -44,6 +45,10 @@ def coverage(snapshot: HouseSnapshot) -> dict[str, Any]:
             consumption += 1
     thermostats = [e for e in snapshot.entities if e.domain == "climate"]
     return {
+        "alarms": len(snapshot.relevant(["binary_sensor"], ALARM_DEVICE_CLASSES)),
+        "motion": len(
+            snapshot.relevant(["binary_sensor"], ["motion", "occupancy", "presence"])
+        ),
         "openings": openings,
         "batteries": batteries,
         "availability": availability,
