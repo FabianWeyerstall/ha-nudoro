@@ -6,7 +6,7 @@ registries. Detectors only ever see this plain data.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Any, Final
@@ -29,6 +29,62 @@ def is_excluded(entity: EntitySnapshot, group: str) -> bool:
 
 
 UNAVAILABLE_STATES: Final = frozenset({"unavailable", "unknown"})
+
+
+# Fewer openings than this in the window of history: use the fixed limits.
+MIN_OPENINGS: Final = 10
+_OPEN_STATES: Final = frozenset({"on", "open", "opening"})
+_CLOSED_STATES: Final = frozenset({"off", "closed", "closing"})
+
+
+@dataclass(frozen=True)
+class OpenHabit:
+    """How long a window or door usually stays open, from the last weeks."""
+
+    count: int
+    median: timedelta
+    usual: timedelta
+
+    @property
+    def ready(self) -> bool:
+        """Return whether there were enough openings to trust the habit."""
+        return self.count >= MIN_OPENINGS
+
+    def limit(self) -> timedelta:
+        """Return how long it may stay open before it is unusual.
+
+        Half again as long as it usually stays open (90 % of the openings),
+        and at least ten minutes more than that.
+        """
+        limit = max(self.usual * 1.5, self.usual + timedelta(minutes=10))
+        return min(max(limit, timedelta(minutes=5)), timedelta(hours=24))
+
+
+def learn_open_habit(changes: Sequence[tuple[datetime, str]]) -> OpenHabit:
+    """Learn how long something usually stays open from its state changes.
+
+    ``changes`` are (time, state) pairs in time order. Openings shorter than
+    30 seconds are bounces; openings that end in "unavailable" are unknown
+    and left out, as is the one still open now.
+    """
+    durations: list[timedelta] = []
+    opened: datetime | None = None
+    for when, state in changes:
+        if state in _OPEN_STATES:
+            if opened is None:
+                opened = when
+        elif state in _CLOSED_STATES:
+            if opened is not None and when - opened >= timedelta(seconds=30):
+                durations.append(when - opened)
+            opened = None
+        else:
+            opened = None
+    if not durations:
+        return OpenHabit(0, timedelta(0), timedelta(0))
+    durations.sort()
+    middle = durations[len(durations) // 2]
+    usual = durations[min(len(durations) - 1, int(len(durations) * 0.9))]
+    return OpenHabit(len(durations), middle, usual)
 
 
 @dataclass(frozen=True)
@@ -55,6 +111,10 @@ class EntitySnapshot:
     entity_category: str | None = None
     # A few attributes detectors need, such as a thermostat's temperatures.
     extra: Mapping[str, Any] = field(default_factory=dict, hash=False)
+    # Who made the last change: "person", "automation" or "device", and
+    # the person's or automation's name when known.
+    origin: str | None = None
+    origin_name: str | None = None
 
     @property
     def domain(self) -> str:
@@ -111,6 +171,8 @@ class HouseSnapshot:
     timezone: tzinfo = UTC
     # Daily mean outdoor temperature by local day, if a thermometer was found.
     outdoor_days: Mapping[date, float] = field(default_factory=dict, hash=False)
+    # How long each window and door is usually open, learned from history.
+    open_habits: Mapping[str, OpenHabit] = field(default_factory=dict, hash=False)
 
     def relevant(
         self, domains: Iterable[str], device_classes: Iterable[str] | None = None

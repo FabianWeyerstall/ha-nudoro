@@ -329,6 +329,13 @@ const STRINGS = {
     wait_garage: "Garage door, gate",
     wait_heating_window: "Window while heating",
     waitSaved: "Saved, applies at once.",
+    waitAuto: "learned",
+    waitHint: "Leave window, door and gate empty: Nudoro learns per device how long it is usually open and reports when it is clearly longer. Until it knows (10 openings), the default applies. A number fixes the time.",
+    learnedUsual: "usually up to {usual} min · reports after {limit} min",
+    learning: "learning ({count}/10)",
+    allClear: "All-clear when resolved",
+    allClearOn: "When something pushed resolves by itself, the warning on the phone turns quietly into an all-clear.",
+    allClearOff: "Resolved warnings simply disappear from the phone.",
     grp_alarms: "Leak, smoke, gas, CO and heat sensors. An alarm is critical: it reaches every admin at once, also at night.",
     grp_motion: "Indoor motion. A finding if there is motion while nobody is home.",
     grp_openings: "Windows, doors, gates. A finding if open too long, while nobody is home, or before rain.",
@@ -511,6 +518,13 @@ const STRINGS = {
     wait_garage: "Garagentor, Tor",
     wait_heating_window: "Fenster beim Heizen",
     waitSaved: "Gespeichert, gilt sofort.",
+    waitAuto: "gelernt",
+    waitHint: "Fenster, Tür und Tor leer lassen: Nudoro lernt je Gerät, wie lange es üblich offen ist, und meldet, wenn es deutlich länger ist. Bis es das weiß (10 Öffnungen), gilt der Standard. Eine Zahl legt die Zeit fest.",
+    learnedUsual: "üblich bis {usual} min · meldet ab {limit} min",
+    learning: "lernt noch ({count}/10)",
+    allClear: "Entwarnung, wenn erledigt",
+    allClearOn: "Erledigt sich etwas Gepushtes von selbst, wird die Warnung auf dem Handy leise zur Entwarnung.",
+    allClearOff: "Erledigte Warnungen verschwinden einfach vom Handy.",
     grp_alarms: "Wasser-, Rauch-, Gas-, CO- und Hitzemelder. Ein Alarm ist kritisch: Er geht sofort an alle Admins, auch nachts.",
     grp_motion: "Bewegung im Haus. Ein Befund, wenn sich etwas bewegt, während niemand zu Hause ist.",
     grp_openings: "Fenster, Türen, Tore. Ein Befund, wenn zu lange offen, wenn niemand zu Hause ist oder vor Regen.",
@@ -761,12 +775,15 @@ class NudoroPanel extends HTMLElement {
       const minutes = parseInt(input.value, 10);
       if (Number.isFinite(minutes) && minutes > 0) {
         values[input.dataset.wait] = minutes;
+      } else if (input.dataset.wait !== "heating_window") {
+        values[input.dataset.wait] = null; // empty: learn it
       }
     }
     try {
-      const waits = await this._hass.callWS({ type: "nudoro/set_wait_times", ...values });
+      const result = await this._hass.callWS({ type: "nudoro/set_wait_times", ...values });
       if (this._groups.openings) {
-        this._groups.openings.wait_times = waits;
+        this._groups.openings.wait_times = result.wait_times;
+        this._groups.openings.fixed_waits = result.fixed_waits;
       }
       this._notice = this._t("waitSaved");
       setTimeout(() => {
@@ -946,6 +963,12 @@ class NudoroPanel extends HTMLElement {
     } else if (action === "toggle-live") {
       this._setOption("nudoro/set_shadow", { enabled: !this._data.shadow_mode });
       this._data.shadow_mode = !this._data.shadow_mode;
+      this._data.delivery.shadow_mode = this._data.shadow_mode;
+      this._render();
+    } else if (action === "toggle-all-clear") {
+      const enabled = this._data.delivery.all_clear === false;
+      this._setOption("nudoro/set_all_clear", { enabled });
+      this._data.delivery.all_clear = enabled;
       this._render();
     } else if (action === "open-entity") {
       this._openEntity(value);
@@ -1496,8 +1519,16 @@ class NudoroPanel extends HTMLElement {
         const area = m.area || this._t("noArea");
         const header = area !== lastArea ? `<div class="area">${escapeHtml(area)}</div>` : "";
         lastArea = area;
+        const learned = m.learned
+          ? `<span class="badge">${escapeHtml(
+              m.learned.ready
+                ? this._t("learnedUsual", { usual: m.learned.usual_minutes, limit: m.learned.limit_minutes })
+                : this._t("learning", { count: m.learned.count }),
+            )}</span>`
+          : "";
         const tags = [
           kind(m.detail),
+          learned,
           m.new ? `<span class="badge new">${this._e("badgeNew")}</span>` : "",
           m.added ? `<span class="badge">${this._e("badgeAdded")}</span>` : "",
           m.available ? "" : `<span class="badge warn">${this._e("badgeOffline")}</span>`,
@@ -1532,12 +1563,17 @@ class NudoroPanel extends HTMLElement {
             )
             .join("")}</select>`
       : "";
+    const fixed = new Set(data.fixed_waits || []);
     const waits = data.wait_times
-      ? `<div class="waits"><div class="area">${this._e("waitTitle")}</div><div class="wait-grid">${["window", "door", "garage", "heating_window"]
-          .map(
-            (key) => `<label class="field"><span>${this._e(`wait_${key}`)}</span>
-              <input type="number" inputmode="numeric" min="1" max="1440" data-wait="${key}" value="${data.wait_times[key]}"></label>`,
-          )
+      ? `<div class="waits"><div class="area">${this._e("waitTitle")}</div>
+          <p class="meta">${this._e("waitHint")}</p><div class="wait-grid">${["window", "door", "garage", "heating_window"]
+          .map((key) => {
+            const learnable = key !== "heating_window";
+            const value = !learnable || fixed.has(key) ? data.wait_times[key] : "";
+            const placeholder = learnable ? `${this._e("waitAuto")} · ${data.wait_times[key]}` : "";
+            return `<label class="field"><span>${this._e(`wait_${key}`)}</span>
+              <input type="number" inputmode="numeric" min="1" max="1440" data-wait="${key}" value="${value}" placeholder="${placeholder}"></label>`;
+          })
           .join("")}</div>
           <button class="btn small" data-action="save-waits"><ha-icon icon="mdi:check"></ha-icon>${this._e("save")}</button></div>`
       : "";
@@ -1640,6 +1676,12 @@ class NudoroPanel extends HTMLElement {
             )}</span></div>
           <button class="switch ${delivery.shadow_mode ? "" : "on"}" role="switch" aria-checked="${!delivery.shadow_mode}"
             aria-label="${this._e("realPushes")}" data-action="toggle-live"><span></span></button>
+        </div>
+        <div class="live-row quiet">
+          <div class="live-text"><b>${this._e("allClear")}</b>
+            <span class="meta">${this._e(delivery.all_clear === false ? "allClearOff" : "allClearOn")}</span></div>
+          <button class="switch ${delivery.all_clear === false ? "" : "on"}" role="switch" aria-checked="${delivery.all_clear !== false}"
+            aria-label="${this._e("allClear")}" data-action="toggle-all-clear"><span></span></button>
         </div>
         ${people}
         ${adding ? this._renderRecipientForm() : ""}
@@ -2033,6 +2075,7 @@ const STYLES = `
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .live-text { flex: 1; display: grid; gap: 2px; }
+  .live-row.quiet { background: transparent; border: 1px solid var(--line); margin-top: 8px; }
   .live-text b { font-weight: 600; }
   .switch {
     flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; padding: 3px; cursor: pointer;

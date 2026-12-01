@@ -52,7 +52,7 @@ mute them all. Nudoro sits between the data and your attention:
 | Security | **Motion while away**: indoor motion while every person is away | Persons; outdoor and camera sensors stay out |
 | Security | **Nobody home** and a window, door or garage door is open | Persons and contacts |
 | Weather and building | **Window and rain**: a window is open and rain is due within the hour | Hourly forecast of your weather entity |
-| Weather and building | **Open too long**: window 2 h, door or garage door 15 min (adjustable in the panel) | Contacts and covers |
+| Weather and building | **Open too long**: clearly longer than this window or door is usually open, learned from the last four weeks (until it knows: window 2 h, door or garage door 15 min; a fixed time can be set in the panel). Something an automation opened is left alone; the push says who opened it | Contacts and covers |
 | Heating and energy | **Heating, window open**: a thermostat heats while a window in the same area has been open 10 min (adjustable) | Thermostats and areas |
 | Heating and energy | **Heating without effect**: heating for 2 h, the room is still a degree below target and not warmer | Thermostat temperatures |
 | Heating and energy | **Far from normal**: consumption or indoor climate three hours in a row, or a whole day, far off its usual values | Long-term statistics (see below) |
@@ -85,10 +85,24 @@ outdoor thermometer it suggests and which meters follow the weather.
 - tap a device to open Home Assistant's dialog with its values and settings.
 
 New devices are sorted in by themselves within the hour and marked **new**
-for a week, in the group and in a line above the overview. Under *Windows,
-doors, gates* you also set **after how many minutes** an open window, door,
-garage door or a window while heating is reported. Changes apply at once,
+for a week, in the group and in a line above the overview.
+
+**Open longer than usual.** Every night Nudoro reads the last four weeks of
+history and learns, per window, door and gate, how long it usually stays
+open (90 % of the openings). It reports when one is open clearly longer:
+half again as long, and at least ten minutes more. The bathroom window aired
+for 5 to 12 minutes is reported after about 22 minutes; the terrace door that
+stays open all afternoon in summer is left alone. *Windows, doors, gates*
+shows for each device what Nudoro learned. Until a device has ten openings,
+the default applies (window 2 h, door and garage door 15 min). Enter a
+number there to fix the time instead; leave it empty to let Nudoro learn.
+The window-while-heating time is always fixed. Changes apply at once,
 without a restart or reload.
+
+**Who opened it.** Nudoro tells a person's change (app, dashboard) from an
+automation's and from the device itself. A window or gate an automation
+opened, for example for night ventilation, is not reported as open too long:
+it was opened on purpose. When a person opened it, the push says who.
 
 ### Normal values, seasons and weather
 
@@ -139,8 +153,12 @@ there is no learning phase; new sensors are judged after a week.
   open afterwards goes out then.
 - A **daily budget** per person caps pushes; the rest moves to the brief.
 - **Critical** findings always come through and reach every admin.
-- When the situation is over (the window is closed), the push disappears from
-  the phone. *Got it* hides a finding until its situation ends; *Later*
+- When the situation is over (the window is closed), the warning on the
+  phone quietly turns into an **all-clear** ("Front door: back to normal.").
+  It replaces the warning instead of adding a notification and makes no
+  sound; in quiet hours the warning simply disappears, except for critical
+  alarms. Switch it off under *Settings → Notifications* and the warning just
+  disappears. *Got it* hides a finding until its situation ends; *Later*
   reminds you in an hour.
 
 ## How findings are scored
@@ -331,7 +349,7 @@ Daten und deiner Aufmerksamkeit:
 | Sicherheit | **Bewegung bei Abwesenheit**: Bewegung im Haus, während alle weg sind | Personen; Außen- und Kamerasensoren zählen nicht |
 | Sicherheit | **Niemand zu Hause** und ein Fenster, eine Tür oder das Garagentor ist offen | Personen und Kontakte |
 | Wetter und Gebäude | **Fenster und Regen**: Fenster offen, Regen in der nächsten Stunde | Stündliche Vorhersage der Wetter-Entität |
-| Wetter und Gebäude | **Zu lange offen**: Fenster 2 h, Tür oder Garagentor 15 min (im Panel einstellbar) | Kontakte und Abdeckungen |
+| Wetter und Gebäude | **Zu lange offen**: deutlich länger, als dieses Fenster oder diese Tür sonst offen ist, gelernt aus den letzten vier Wochen (bis es das weiß: Fenster 2 h, Tür oder Garagentor 15 min; eine feste Zeit lässt sich im Panel einstellen). Was eine Automation geöffnet hat, bleibt unbeachtet; der Push sagt, wer geöffnet hat | Kontakte und Abdeckungen |
 | Heizung und Energie | **Heizen bei offenem Fenster**: Thermostat heizt, ein Fenster im selben Bereich ist seit 10 min offen (einstellbar) | Thermostate und Bereiche |
 | Heizung und Energie | **Heizung ohne Wirkung**: heizt seit 2 h, der Raum liegt noch 1 °C unter dem Ziel und wird nicht wärmer | Thermostat-Temperaturen |
 | Heizung und Energie | **Abweichung vom Normalwert**: Verbrauch oder Raumklima drei Stunden am Stück oder einen ganzen Tag weit weg vom Üblichen | Langzeitstatistik (siehe unten) |
@@ -368,9 +386,25 @@ sortiert und mit seiner Art (Wasser, Rauch, Fenster, Tür …). Dort kannst du:
 
 Neue Geräte ordnet Nudoro innerhalb einer Stunde selbst ein und markiert sie
 eine Woche lang als **neu**, in der Gruppe und in einer Zeile über der
-Übersicht. Unter *Fenster, Türen, Tore* stellst du außerdem ein, **nach wie
-vielen Minuten** ein offenes Fenster, eine Tür, ein Garagentor oder ein Fenster
-beim Heizen gemeldet wird. Änderungen gelten sofort, ohne Neustart.
+Übersicht.
+
+**Länger offen als üblich.** Jede Nacht liest Nudoro die letzten vier Wochen
+Verlauf und lernt je Fenster, Tür und Tor, wie lange es üblicherweise offen
+ist (90 % der Öffnungen). Es meldet, wenn eines deutlich länger offen ist:
+anderthalbmal so lange und mindestens zehn Minuten mehr. Das Badfenster, das
+5 bis 12 Minuten gelüftet wird, kommt nach etwa 22 Minuten; die Terrassentür,
+die im Sommer den ganzen Nachmittag offen steht, bleibt in Ruhe. Unter
+*Fenster, Türen, Tore* steht an jedem Gerät, was Nudoro gelernt hat. Bis ein
+Gerät zehn Öffnungen hat, gilt der Standard (Fenster 2 h, Tür und Garagentor
+15 min). Eine Zahl dort legt die Zeit stattdessen fest; leer lassen heißt
+lernen. Die Zeit für „Fenster beim Heizen“ ist immer fest. Änderungen gelten
+sofort, ohne Neustart.
+
+**Wer hat geöffnet.** Nudoro unterscheidet, ob eine Person (App, Dashboard),
+eine Automation oder das Gerät selbst etwas geändert hat. Ein Fenster oder
+Tor, das eine Automation geöffnet hat, etwa zum nächtlichen Lüften, gilt
+nicht als zu lange offen: Es wurde mit Absicht geöffnet. Hat eine Person
+geöffnet, steht im Push, wer.
 
 ### Normalwerte, Jahreszeit und Wetter
 
@@ -425,9 +459,13 @@ beurteilt.
 - Ein **Tagesbudget** pro Person begrenzt die Pushes, der Rest wandert in den
   Brief.
 - **Kritisches** kommt immer durch und geht an alle Admins.
-- Ist die Situation vorbei (Fenster zu), verschwindet der Push vom Handy.
-  *Abhaken* blendet einen Befund aus, bis die Situation vorbei ist; *Später*
-  erinnert in einer Stunde erneut.
+- Ist die Situation vorbei (Fenster zu), wird die Warnung auf dem Handy leise
+  zur **Entwarnung** („Haustür: wieder in Ordnung.“). Sie ersetzt die Warnung,
+  statt eine neue Mitteilung anzulegen, und macht keinen Ton; in der Ruhezeit
+  verschwindet die Warnung einfach, außer bei kritischen Alarmen. Unter
+  *Einstellungen → Benachrichtigungen* lässt sich das ausschalten, dann
+  verschwindet die Warnung nur. *Abhaken* blendet einen Befund aus, bis die
+  Situation vorbei ist; *Später* erinnert in einer Stunde erneut.
 
 ### Wie Befunde gewertet werden
 
