@@ -12,12 +12,15 @@ from typing import Final
 
 from ..baseline import is_outside
 from ..models import Category, Finding, Severity
-from ..snapshot import EntitySnapshot, HouseSnapshot
+from ..snapshot import EntitySnapshot, HouseSnapshot, is_excluded
 from .base import entity_finding
 from .device_health import SAFETY_DEVICE_CLASSES
 
 ALARM_DEVICE_CLASSES: Final = SAFETY_DEVICE_CLASSES | {"heat"}
 _MOTION_CLASSES: Final = frozenset({"motion", "occupancy", "presence"})
+# Added by hand in the panel: a sensor Nudoro did not recognise.
+ALARM_LABEL: Final = "nudoro_alarm"
+MOTION_LABEL: Final = "nudoro_motion"
 # Weather stations report rain as "moisture" too. That is weather, not a leak.
 _RAIN_PARTS: Final = (
     "regen",
@@ -42,6 +45,38 @@ def is_rain_sensor(entity: EntitySnapshot) -> bool:
 _CAMERA_PARTS: Final = ("camera", "kamera", "cam_", "_cam", "doorbell", "klingel")
 
 
+def is_alarm_sensor(entity: EntitySnapshot) -> bool:
+    """Return whether a binary sensor raises a safety alarm when on."""
+    if entity.domain != "binary_sensor" or is_excluded(entity, "alarms"):
+        return False
+    if ALARM_LABEL in entity.labels:
+        return True
+    return entity.device_class in ALARM_DEVICE_CLASSES and not is_rain_sensor(entity)
+
+
+def alarm_sensors(snapshot: HouseSnapshot) -> list[EntitySnapshot]:
+    """Return the leak, smoke, gas, CO and heat sensors."""
+    return [entity for entity in snapshot.entities if is_alarm_sensor(entity)]
+
+
+def is_motion_sensor(entity: EntitySnapshot) -> bool:
+    """Return whether a binary sensor reports motion inside the home."""
+    if entity.domain != "binary_sensor" or is_excluded(entity, "motion"):
+        return False
+    if MOTION_LABEL in entity.labels:
+        return True
+    return (
+        entity.device_class in _MOTION_CLASSES
+        and not is_outside(entity)
+        and not any(part in entity.entity_id for part in _CAMERA_PARTS)
+    )
+
+
+def motion_sensors(snapshot: HouseSnapshot) -> list[EntitySnapshot]:
+    """Return the indoor motion and presence sensors."""
+    return [entity for entity in snapshot.entities if is_motion_sensor(entity)]
+
+
 @dataclass(frozen=True)
 class SafetyAlarmDetector:
     """Reports every safety sensor that is raising the alarm.
@@ -57,8 +92,8 @@ class SafetyAlarmDetector:
     ) -> list[Finding]:
         """Return a critical finding for every sensor in alarm."""
         findings: list[Finding] = []
-        for entity in snapshot.relevant(["binary_sensor"], ALARM_DEVICE_CLASSES):
-            if entity.state != "on" or is_rain_sensor(entity):
+        for entity in alarm_sensors(snapshot):
+            if entity.state != "on":
                 continue
             kind = entity.device_class or "safety"
             finding = entity_finding(
@@ -95,11 +130,7 @@ class MotionWhileAwayDetector:
         if not snapshot.nobody_home:
             return []
         findings: list[Finding] = []
-        for entity in snapshot.relevant(["binary_sensor"], _MOTION_CLASSES):
-            if is_outside(entity) or any(
-                part in entity.entity_id for part in _CAMERA_PARTS
-            ):
-                continue
+        for entity in motion_sensors(snapshot):
             if entity.state != "on" and (
                 entity.state != "off"
                 or entity.unchanged_for(snapshot.now) > self.linger

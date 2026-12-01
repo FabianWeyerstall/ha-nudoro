@@ -247,7 +247,7 @@
     },
     "send_digest": {
       "name": "Send daily brief",
-      "description": "Sends every recipient their daily brief now."
+      "description": "Sends the daily brief now to every recipient with open findings. Recipients with nothing new get nothing. To test, use the “Send daily brief now” button: it always sends a message."
     }
   },
   "exceptions": {

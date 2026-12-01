@@ -13,15 +13,13 @@ import voluptuous as vol
 
 from .adapters.targets import normalize_target
 from .const import (
-    CONF_APPLIANCE_ENTITIES,
-    CONF_BASELINE_ENTITIES,
-    CONF_COOLING_ENTITIES,
-    CONF_DAILY_RUN_ENTITIES,
     CONF_IGNORED_ENTITIES,
     CONF_OUTDOOR_ENTITY,
     CONF_SHADOW_MODE,
+    DEFAULT_WAIT_TIMES,
     DOMAIN,
 )
+from .core.coverage import GROUPS
 from .core.detectors import DETECTOR_IDS
 from .core.models import FeedbackKind, Finding
 from .core.report import (
@@ -31,16 +29,10 @@ from .core.report import (
     visible_open_findings,
 )
 from .core.scoring import DEFAULT_THRESHOLDS
-from .runtime import NudoroRuntime
+from .runtime import NudoroRuntime, wait_times
 
 MAX_LOG_ENTRIES: Final = 200
-DEVICE_LISTS: Final = (
-    CONF_DAILY_RUN_ENTITIES,
-    CONF_APPLIANCE_ENTITIES,
-    CONF_COOLING_ENTITIES,
-    CONF_BASELINE_ENTITIES,
-    CONF_IGNORED_ENTITIES,
-)
+
 MAX_SNOOZE_MINUTES: Final = 7 * 24 * 60
 
 _RATINGS: Final = {
@@ -63,8 +55,9 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_send_digest,
         ws_set_outdoor,
         ws_ignore,
-        ws_devices,
-        ws_set_list,
+        ws_group,
+        ws_group_change,
+        ws_set_wait_times,
         ws_recipients,
         ws_save_recipient,
         ws_remove_recipient,
@@ -244,7 +237,11 @@ async def ws_send_digest(
     if (runtime := _runtime(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
         return
-    connection.send_result(msg["id"], {"sent": await runtime.async_send_digest()})
+    results = await runtime.async_send_test_digest()
+    connection.send_result(
+        msg["id"],
+        {"sent": sum(1 for result in results if result["ok"]), "results": results},
+    )
 
 
 @websocket_api.require_admin
@@ -293,40 +290,6 @@ def ws_ignore(
         ignored.discard(msg["entity_id"])
     runtime.set_option(CONF_IGNORED_ENTITIES, sorted(ignored))
     connection.send_result(msg["id"], {"ignored": sorted(ignored)})
-
-
-@websocket_api.require_admin
-@websocket_api.websocket_command({vol.Required("type"): "nudoro/devices"})
-@callback
-def ws_devices(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    """Return the special device lists and what can be added to them."""
-    if (runtime := _runtime(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
-        return
-    connection.send_result(msg["id"], runtime.device_lists())
-
-
-@websocket_api.require_admin
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "nudoro/set_list",
-        vol.Required("key"): vol.In(DEVICE_LISTS),
-        vol.Required("entity_ids"): [str],
-    }
-)
-@callback
-def ws_set_list(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    """Replace one of the special device lists; the entry reloads."""
-    if (runtime := _runtime(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
-        return
-    entity_ids = sorted(dict.fromkeys(msg["entity_ids"]))
-    runtime.set_option(msg["key"], entity_ids)
-    connection.send_result(msg["id"], {msg["key"]: entity_ids})
 
 
 @websocket_api.require_admin
@@ -433,3 +396,64 @@ def ws_set_shadow(
     if runtime.shadow_mode != msg["enabled"]:
         runtime.set_option(CONF_SHADOW_MODE, msg["enabled"])
     connection.send_result(msg["id"], {"shadow_mode": msg["enabled"]})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "nudoro/group", vol.Required("group"): vol.In(GROUPS)}
+)
+@callback
+def ws_group(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return every device of one group with its room."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    connection.send_result(msg["id"], runtime.group_details(msg["group"]))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/group_change",
+        vol.Required("group"): vol.In(GROUPS),
+        vol.Required("entity_id"): str,
+        vol.Required("action"): vol.In(("remove", "restore", "add")),
+    }
+)
+@callback
+def ws_group_change(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Take a device out of a group, put it back, or add it. Applies at once."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    if msg["action"] == "add" and hass.states.get(msg["entity_id"]) is None:
+        connection.send_error(msg["id"], "not_found", "Entity not found")
+        return
+    runtime.change_group(msg["group"], msg["entity_id"], msg["action"])
+    connection.send_result(msg["id"], runtime.group_details(msg["group"]))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/set_wait_times",
+        **{
+            vol.Optional(key): vol.All(int, vol.Range(min=1, max=24 * 60))
+            for key in DEFAULT_WAIT_TIMES
+        },
+    }
+)
+@callback
+def ws_set_wait_times(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Change how long windows, doors and gates may stay open. Applies at once."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    runtime.set_wait_times({key: msg[key] for key in DEFAULT_WAIT_TIMES if key in msg})
+    connection.send_result(msg["id"], wait_times(runtime.entry.options))

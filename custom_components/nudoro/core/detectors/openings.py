@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import Final, Literal
 
 from ..models import Category, Finding
-from ..snapshot import EntitySnapshot, HouseSnapshot
+from ..snapshot import EntitySnapshot, HouseSnapshot, is_excluded
 from .base import entity_finding
 
 OpeningKind = Literal["window", "door", "garage"]
@@ -21,18 +21,63 @@ _COVER_KINDS: Final[Mapping[str, OpeningKind]] = MappingProxyType(
     {"window": "window", "door": "door", "garage": "garage", "gate": "garage"}
 )
 _COVER_OPEN_STATES: Final = frozenset({"open", "opening"})
+# Added by hand in the panel: a contact Nudoro did not recognise.
+OPENING_LABEL: Final = "nudoro_opening"
+_GARAGE_PARTS: Final = (
+    "garage",
+    "gate",
+    "hoftor",
+    "gartentor",
+    "einfahrt",
+    "_tor",
+    "tor_",
+)
+_DOOR_PARTS: Final = ("tür", "tuer", "door")
+
+
+def _guess_kind(entity: EntitySnapshot) -> OpeningKind:
+    text = f"{entity.entity_id} {entity.name} {entity.device_name or ''}".lower()
+    if any(part in text for part in _GARAGE_PARTS):
+        return "garage"
+    if any(part in text for part in _DOOR_PARTS):
+        return "door"
+    return "window"
+
+
+def opening_kind(entity: EntitySnapshot) -> OpeningKind | None:
+    """Return whether an entity is a window, door or garage door, or None."""
+    if entity.domain not in ("binary_sensor", "cover") or is_excluded(
+        entity, "openings"
+    ):
+        return None
+    kinds = _BINARY_SENSOR_KINDS if entity.domain == "binary_sensor" else _COVER_KINDS
+    if entity.device_class in kinds:
+        return kinds[entity.device_class]
+    if OPENING_LABEL in entity.labels:
+        return _guess_kind(entity)
+    return None
+
+
+def openings(snapshot: HouseSnapshot) -> list[tuple[EntitySnapshot, OpeningKind]]:
+    """Return every window, door and garage door with its kind."""
+    return [
+        (entity, kind)
+        for entity in snapshot.entities
+        if (kind := opening_kind(entity)) is not None
+    ]
 
 
 def open_openings(snapshot: HouseSnapshot) -> list[tuple[EntitySnapshot, OpeningKind]]:
     """Return every open window, door and garage door with its kind."""
-    result: list[tuple[EntitySnapshot, OpeningKind]] = []
-    for entity in snapshot.relevant(["binary_sensor"], _BINARY_SENSOR_KINDS):
-        if entity.state == "on" and entity.device_class is not None:
-            result.append((entity, _BINARY_SENSOR_KINDS[entity.device_class]))
-    for entity in snapshot.relevant(["cover"], _COVER_KINDS):
-        if entity.state in _COVER_OPEN_STATES and entity.device_class is not None:
-            result.append((entity, _COVER_KINDS[entity.device_class]))
-    return result
+    return [
+        (entity, kind)
+        for entity, kind in openings(snapshot)
+        if (
+            entity.state == "on"
+            if entity.domain == "binary_sensor"
+            else entity.state in _COVER_OPEN_STATES
+        )
+    ]
 
 
 @dataclass(frozen=True)
