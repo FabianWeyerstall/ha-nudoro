@@ -20,6 +20,7 @@ from .core.report import (
     recent_findings,
     visible_open_findings,
 )
+from .core.scoring import DEFAULT_THRESHOLDS
 from .runtime import NudoroRuntime
 
 MAX_LOG_ENTRIES: Final = 200
@@ -86,6 +87,10 @@ def build_overview(runtime: NudoroRuntime) -> dict[str, Any]:
         ],
         "baseline": runtime.baseline.status(),
         "coverage": runtime.coverage(),
+        "thresholds": {
+            tier: round(100 * getattr(DEFAULT_THRESHOLDS, tier))
+            for tier in ("immediate", "next_moment", "digest", "pull_only")
+        },
         "delivery": runtime.delivery_status(),
     }
 
