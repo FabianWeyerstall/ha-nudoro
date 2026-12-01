@@ -139,6 +139,13 @@ ruff check . && ruff format --check .
 The decision logic lives in `custom_components/nudoro/core` and must not import
 Home Assistant. A test enforces this.
 
+To tune the baseline before trusting it, replay it over your own history:
+export hourly statistics (WebSocket command `recorder/statistics_during_period`
+with `period: hour`, or through an MCP client) to JSON and run
+`python tools/backtest.py statistics.json --tz Europe/Berlin --unit W`. It
+prints how many findings each threshold would have raised per week, with
+examples. No Home Assistant installation is needed.
+
 To release, set the new version in `custom_components/nudoro/manifest.json`
 and merge it into `main`. Then either push a matching tag (`v0.3.0`, or
 `v0.3.0-beta.1` for a pre-release) or run the *Release* workflow by hand. It
