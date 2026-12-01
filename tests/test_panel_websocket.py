@@ -146,7 +146,7 @@ async def test_admin_only(
 async def test_panel_registered_for_admins(hass: HomeAssistant) -> None:
     """With a frontend, the panel is added (admins only) and removed on unload."""
     hass.config.components.add("frontend")
-    hass.http = Mock(async_register_static_paths=AsyncMock())
+    hass.http = Mock(async_register_static_paths=AsyncMock(), register_view=Mock())
     with (
         patch(
             "custom_components.nudoro.panel.panel_custom.async_register_panel",
@@ -160,8 +160,11 @@ async def test_panel_registered_for_admins(hass: HomeAssistant) -> None:
         assert kwargs["frontend_url_path"] == PANEL_URL_PATH
         assert kwargs["webcomponent_name"] == "nudoro-panel"
         assert kwargs["require_admin"] is True
-        assert kwargs["module_url"].startswith("/nudoro_static/nudoro-panel.js?v=")
+        assert kwargs["module_url"].startswith("/nudoro_panel/nudoro-panel.js?v=")
         hass.http.async_register_static_paths.assert_awaited_once()
+        [view] = hass.http.register_view.call_args.args
+        assert view.url == "/nudoro_panel/nudoro-panel.js"
+        assert view.requires_auth is False
 
         assert await hass.config_entries.async_unload(entry.entry_id)
         remove.assert_called_once_with(hass, PANEL_URL_PATH, warn_if_unknown=False)
@@ -226,3 +229,20 @@ async def test_confirm_and_change_the_outdoor_thermometer(
     await ws_call(client, type="nudoro/set_outdoor", entity_id=None)
     await hass.async_block_till_done()
     assert "outdoor_entity" not in entry.options
+
+
+async def test_panel_script_is_never_stale(
+    hass: HomeAssistant, hass_client_no_auth: Any
+) -> None:
+    """The script is served with no-cache, so a browser reload gets updates."""
+    from homeassistant.setup import async_setup_component
+
+    from custom_components.nudoro.panel import PanelScriptView
+
+    assert await async_setup_component(hass, "http", {})
+    hass.http.register_view(PanelScriptView())
+    client = await hass_client_no_auth()
+    response = await client.get("/nudoro_panel/nudoro-panel.js?v=1")
+    assert response.status == 200
+    assert response.headers["Cache-Control"] == "no-cache"
+    assert "customElements.define" in await response.text()

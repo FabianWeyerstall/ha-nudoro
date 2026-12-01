@@ -60,11 +60,11 @@
             },
             "data_description": {
               "outdoor_entity": "Pre-filled with Nudoro's suggestion. Saving confirms it. Used to check consumption against the weather.",
-              "daily_run_entities": "For example the pool pump: a finding if it stayed off for 26 h. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
-              "appliance_entities": "Power sensors of washing machines, dryers or dishwashers whose names Nudoro does not recognise. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
-              "cooling_entities": "Power sensors of fridges or freezers whose names Nudoro does not recognise. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
-              "baseline_entities": "Any other sensor with statistics, for example a freezer thermometer. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors.",
-              "ignored_entities": "Devices Nudoro should leave alone. You can also ignore a device right from a finding in the panel. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Detectors."
+              "daily_run_entities": "For example the pool pump: a finding if it stayed off for 26 h. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Settings.",
+              "appliance_entities": "Power sensors of washing machines, dryers or dishwashers whose names Nudoro does not recognise. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Settings.",
+              "cooling_entities": "Power sensors of fridges or freezers whose names Nudoro does not recognise. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Settings.",
+              "baseline_entities": "Any other sensor with statistics, for example a freezer thermometer. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Settings.",
+              "ignored_entities": "Devices Nudoro should leave alone. You can also ignore a device right from a finding in the panel. Several allowed: a new field appears after each pick. Easier in the Nudoro panel under Settings."
             }
           }
         }

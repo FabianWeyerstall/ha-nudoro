@@ -60,11 +60,11 @@
             },
             "data_description": {
               "outdoor_entity": "Vorausgefüllt mit Nudoros Vorschlag. Speichern bestätigt ihn. Damit werden Verbräuche wetterbereinigt geprüft.",
-              "daily_run_entities": "Zum Beispiel die Poolpumpe: ein Befund, wenn sie 26 h aus war. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
-              "appliance_entities": "Leistungssensoren von Waschmaschine, Trockner oder Spülmaschine, deren Namen Nudoro nicht erkennt. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
-              "cooling_entities": "Leistungssensoren von Kühlschrank oder Gefriertruhe, deren Namen Nudoro nicht erkennt. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
-              "baseline_entities": "Jeder andere Sensor mit Statistik, zum Beispiel das Thermometer der Gefriertruhe. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren.",
-              "ignored_entities": "Geräte, die Nudoro in Ruhe lassen soll. Du kannst ein Gerät auch direkt an einem Befund im Panel ignorieren. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Detektoren."
+              "daily_run_entities": "Zum Beispiel die Poolpumpe: ein Befund, wenn sie 26 h aus war. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Einstellungen.",
+              "appliance_entities": "Leistungssensoren von Waschmaschine, Trockner oder Spülmaschine, deren Namen Nudoro nicht erkennt. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Einstellungen.",
+              "cooling_entities": "Leistungssensoren von Kühlschrank oder Gefriertruhe, deren Namen Nudoro nicht erkennt. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Einstellungen.",
+              "baseline_entities": "Jeder andere Sensor mit Statistik, zum Beispiel das Thermometer der Gefriertruhe. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Einstellungen.",
+              "ignored_entities": "Geräte, die Nudoro in Ruhe lassen soll. Du kannst ein Gerät auch direkt an einem Befund im Panel ignorieren. Mehrere möglich: Nach jeder Auswahl erscheint ein neues Feld. Bequemer geht es im Nudoro-Panel unter Einstellungen."
             }
           }
         }

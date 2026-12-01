@@ -19,6 +19,7 @@ from .const import (
     CONF_DAILY_RUN_ENTITIES,
     CONF_IGNORED_ENTITIES,
     CONF_OUTDOOR_ENTITY,
+    CONF_SHADOW_MODE,
     DOMAIN,
 )
 from .core.detectors import DETECTOR_IDS
@@ -68,6 +69,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_save_recipient,
         ws_remove_recipient,
         ws_new_normal,
+        ws_set_shadow,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.data[_REGISTERED] = True
@@ -414,3 +416,20 @@ async def ws_new_normal(
         return
     entity_ids = await runtime.async_new_normal(finding)
     connection.send_result(msg["id"], {"relearning": entity_ids})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "nudoro/set_shadow", vol.Required("enabled"): bool}
+)
+@callback
+def ws_set_shadow(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Switch shadow mode on or off; off means real notifications."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    if runtime.shadow_mode != msg["enabled"]:
+        runtime.set_option(CONF_SHADOW_MODE, msg["enabled"])
+    connection.send_result(msg["id"], {"shadow_mode": msg["enabled"]})
