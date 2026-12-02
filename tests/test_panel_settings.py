@@ -521,3 +521,35 @@ async def test_all_clear_switch(
     assert result["result"] == {"all_clear": False}
     assert entry.options["all_clear"] is False
     assert entry.runtime_data.all_clear is False
+
+
+async def test_whole_group_at_once(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Silent devices can be acknowledged or put aside all together."""
+    entry = await setup_nudoro(hass)
+    store = entry.runtime_data.store
+    findings = [
+        store.add(
+            Finding(
+                key=f"unavailable:device:{i}",
+                detector="unavailable",
+                category=Category.DEVICE_HEALTH,
+                reason="silent",
+                reason_data={"entity": f"Sensor {i}", "hours": 7},
+            )
+        )
+        for i in range(3)
+    ]
+    client = await hass_ws_client(hass)
+    first, *rest = (f.uid for f in findings)
+    later = await ws_call(
+        client, type="nudoro/snooze_many", finding_ids=[first], minutes=30
+    )
+    assert later["result"] == {"snoozed": [first]}
+    done = await ws_call(
+        client, type="nudoro/acknowledge_many", finding_ids=[*rest, "gone"]
+    )
+    assert done["result"] == {"acknowledged": rest}
+    assert all(f.acknowledged_at is not None for f in findings[1:])
+    assert findings[0].snoozed_until is not None

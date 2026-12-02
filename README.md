@@ -62,7 +62,7 @@ mute them all. Nudoro sits between the data and your attention:
 | Household | **Cooling non-stop**: a fridge's or freezer's compressor runs three times as long as usual | Power sensor; Nudoro learns the usual run |
 | Household | **Daily run missing**: something that must run every day (pool pump) stayed off for 26 h | Chosen in the options |
 | Device health | **Battery low**: a replaceable battery below 15 %, one finding per device | Rechargeables (phones, home batteries) stay out |
-| Device health | **Not reporting**: a contact, safety, climate sensor, cover or lock unavailable for 6 h | Availability |
+| Device health | **Not reporting**: a contact, safety, climate sensor, cover or lock unavailable for 6 h; one finding per device, however many of its entities are gone | Availability |
 | Device health | **Integration down**: many devices of one integration (Zigbee, Z-Wave, MQTT, Shelly …) unavailable together for 15 min: **one** finding naming the likely cause (coordinator, bridge, broker, network) instead of one per device | Availability and integration of every device |
 | Device health | **Sensor stuck**: a battery thermometer stays available but sends nothing for 12 h | Last report time |
 
@@ -153,6 +153,11 @@ there is no learning phase; new sensors are judged after a week.
   open afterwards goes out then.
 - A **daily budget** per person caps pushes; the rest moves to the brief.
 - **Critical** findings always come through and reach every admin.
+- **Silent devices, stuck sensors and weak batteries come together.** With
+  two or more, the panel shows one card ("7 devices not reporting") with
+  *Acknowledge all* and *All later*; *Show all* lists each device with its
+  room, a button to open it and its own *Got it*. The daily brief gives them
+  one line with the names.
 - When the situation is over (the window is closed), the warning on the
   phone quietly turns into an **all-clear** ("Front door: back to normal.").
   It replaces the warning instead of adding a notification and makes no
@@ -359,7 +364,7 @@ Daten und deiner Aufmerksamkeit:
 | Haushalt | **Kühlt ohne Pause**: Kompressor von Kühlschrank oder Gefriertruhe läuft dreimal so lang wie sonst | Leistungssensor; Nudoro lernt die übliche Laufzeit |
 | Haushalt | **Täglicher Lauf blieb aus**: was täglich laufen muss (Poolpumpe), war 26 h aus | In den Optionen gewählt |
 | Gerätezustand | **Batterie schwach**: Wechselbatterie unter 15 %, ein Befund pro Gerät | Akkus (Handys, Hausspeicher) bleiben draußen |
-| Gerätezustand | **Meldet sich nicht**: Kontakt-, Sicherheits-, Klimasensor, Abdeckung oder Schloss 6 h nicht erreichbar | Verfügbarkeit |
+| Gerätezustand | **Meldet sich nicht**: Kontakt-, Sicherheits-, Klimasensor, Abdeckung oder Schloss 6 h nicht erreichbar; ein Befund pro Gerät, egal wie viele seiner Entitäten fehlen | Verfügbarkeit |
 | Gerätezustand | **Integration ausgefallen**: viele Geräte einer Integration (Zigbee, Z-Wave, MQTT, Shelly …) seit 15 min gleichzeitig nicht erreichbar: **ein** Befund mit der vermutlichen Ursache (Koordinator, Bridge, Broker, Netzwerk) statt einer pro Gerät | Verfügbarkeit und Integration jedes Geräts |
 | Gerätezustand | **Sensor hängt**: Batterie-Thermometer ist erreichbar, sendet aber 12 h nichts | Zeit der letzten Meldung |
 
@@ -459,6 +464,11 @@ beurteilt.
 - Ein **Tagesbudget** pro Person begrenzt die Pushes, der Rest wandert in den
   Brief.
 - **Kritisches** kommt immer durch und geht an alle Admins.
+- **Stille Geräte, hängende Sensoren und schwache Batterien kommen gebündelt.**
+  Ab zwei zeigt das Panel eine Karte („7 Geräte melden sich nicht“) mit *Alle
+  abhaken* und *Alle später*; *Alle zeigen* listet jedes Gerät mit Raum, einem
+  Knopf zum Öffnen und eigenem *Abhaken*. Im Tagesbrief stehen sie in einer
+  Zeile mit den Namen.
 - Ist die Situation vorbei (Fenster zu), wird die Warnung auf dem Handy leise
   zur **Entwarnung** („Haustür: wieder in Ordnung.“). Sie ersetzt die Warnung,
   statt eine neue Mitteilung anzulegen, und macht keinen Ton; in der Ruhezeit
