@@ -18,7 +18,7 @@ import voluptuous as vol
 
 from ..core.delivery import Recipient
 from ..core.models import Finding, Severity
-from ..core.texts import finding_text, ui_text
+from ..core.texts import digest_lines, finding_text, ui_text
 from .targets import is_entity_target
 
 _LOGGER = logging.getLogger(__name__)
@@ -146,11 +146,9 @@ class PushChannel:
     ) -> bool:
         """Send the daily brief: one line per finding, or that all is well."""
         language = self.language
-        lines = [
-            f"• {finding_text(finding, language)}"
-            for finding in findings[:DIGEST_LIMIT]
-        ]
-        if (more := len(findings) - DIGEST_LIMIT) > 0:
+        texts = digest_lines(findings, language)
+        lines = [f"• {text}" for text in texts[:DIGEST_LIMIT]]
+        if (more := len(texts) - DIGEST_LIMIT) > 0:
             lines.append(ui_text("digest_more", language).format(count=more))
         if not lines:
             lines.append(ui_text("digest_nothing", language))

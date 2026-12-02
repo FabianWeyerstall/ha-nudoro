@@ -86,16 +86,22 @@ function num(value, lang) {
   return value.toLocaleString(lang === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 3 });
 }
 
+// Minutes as minutes, or hours from two hours on.
+const span = (minutes) => (minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`);
+
 const REASONS = {
   en: {
     window_rain: (d) => `Rain in about ${d.minutes} min and ${d.entity} is open`,
-    open_too_long: (d) => `${d.entity} has been open for ${d.minutes} min`,
+    open_too_long: (d) =>
+      `${d.entity} has been open for ${d.minutes} min${d.usual ? `, usually up to ${d.usual} min` : ""}${d.by ? ` (opened by ${d.by})` : ""}`,
     nobody_home_open: (d) => `Nobody is home and ${d.entity} is open`,
     battery_low: (d) =>
       d.level === undefined
         ? `${d.entity}: battery low`
         : `${d.entity}: battery at ${d.level} %`,
-    unavailable: (d) => `${d.entity} has not reported for ${d.hours} h`,
+    unavailable: (d) => `${d.entity} has not reported for ${d.hours} h${d.count ? ` (${d.count} entities)` : ""}`,
+    unavailable_group: (d) =>
+      `${d.source}: ${d.count} of ${d.total} devices unreachable together for ${span(d.minutes)}, most likely the coordinator, bridge, broker or network`,
     baseline_high: (d) =>
       `${d.entity}: ${d.hours} h well above normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     baseline_low: (d) =>
@@ -106,7 +112,7 @@ const REASONS = {
       `${d.entity}: yesterday well below normal (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     baseline_night_high: (d) =>
       `${d.entity}: base load last night higher than usual (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
-    stale: (d) => `${d.entity} has sent no new value for ${d.hours} h`,
+    stale: (d) => `${d.entity} has sent no new value for ${d.hours} h${d.count ? ` (${d.count} sensors)` : ""}`,
     baseline_season_high: (d) =>
       `${d.entity}: last 7 days more than usual for this time of year (${num(d.value, "en")} ${d.unit} instead of about ${num(d.expected, "en")} ${d.unit})`,
     baseline_season_low: (d) =>
@@ -126,13 +132,16 @@ const REASONS = {
   },
   de: {
     window_rain: (d) => `Regen in etwa ${d.minutes} min und ${d.entity} ist offen`,
-    open_too_long: (d) => `${d.entity} ist seit ${d.minutes} min offen`,
+    open_too_long: (d) =>
+      `${d.entity} ist seit ${d.minutes} min offen${d.usual ? `, üblich sind bis ${d.usual} min` : ""}${d.by ? ` (geöffnet von ${d.by})` : ""}`,
     nobody_home_open: (d) => `Niemand ist zu Hause und ${d.entity} ist offen`,
     battery_low: (d) =>
       d.level === undefined
         ? `${d.entity}: Batterie schwach`
         : `${d.entity}: Batterie bei ${d.level} %`,
-    unavailable: (d) => `${d.entity} meldet sich seit ${d.hours} h nicht`,
+    unavailable: (d) => `${d.entity} meldet sich seit ${d.hours} h nicht${d.count ? ` (${d.count} Entitäten)` : ""}`,
+    unavailable_group: (d) =>
+      `${d.source}: ${d.count} von ${d.total} Geräten seit ${span(d.minutes)} gleichzeitig nicht erreichbar, vermutlich Koordinator, Bridge, Broker oder Netzwerk`,
     baseline_high: (d) =>
       `${d.entity}: seit ${d.hours} h deutlich über normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     baseline_low: (d) =>
@@ -143,7 +152,7 @@ const REASONS = {
       `${d.entity}: gestern deutlich unter normal (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     baseline_night_high: (d) =>
       `${d.entity}: Grundlast letzte Nacht höher als sonst (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
-    stale: (d) => `${d.entity} sendet seit ${d.hours} h keinen neuen Wert`,
+    stale: (d) => `${d.entity} sendet seit ${d.hours} h keinen neuen Wert${d.count ? ` (${d.count} Sensoren)` : ""}`,
     baseline_season_high: (d) =>
       `${d.entity}: letzte 7 Tage mehr als für diese Jahreszeit üblich (${num(d.value, "de")} ${d.unit} statt etwa ${num(d.expected, "de")} ${d.unit})`,
     baseline_season_low: (d) =>
@@ -292,6 +301,13 @@ const STRINGS = {
     thermostatsNoArea: "Thermostats without an area: {n}. Assign one so open windows can be matched.",
     ignoredTitle: "Ignored",
     openEntity: "Show values, history and settings",
+    groupTitle_unavailable: "{count} devices not reporting",
+    groupTitle_stale: "{count} sensors sending nothing new",
+    groupTitle_battery_low: "{count} batteries low",
+    ackAll: "Acknowledge all",
+    laterAll: "All later",
+    showAll: "Show all",
+    hideAll: "Collapse",
     howScored: "How is this scored?",
     newNormal: "New normal",
     newNormalHint: "The device has a new job: learn its normal values again from now on",
@@ -481,6 +497,13 @@ const STRINGS = {
     thermostatsNoArea: "Thermostate ohne Bereich: {n}. Weise ihnen einen zu, damit offene Fenster zugeordnet werden.",
     ignoredTitle: "Ignoriert",
     openEntity: "Werte, Verlauf und Einstellungen zeigen",
+    groupTitle_unavailable: "{count} Geräte melden sich nicht",
+    groupTitle_stale: "{count} Sensoren senden nichts Neues",
+    groupTitle_battery_low: "{count} Batterien schwach",
+    ackAll: "Alle abhaken",
+    laterAll: "Alle später",
+    showAll: "Alle zeigen",
+    hideAll: "Zuklappen",
     howScored: "Wie wird gewertet?",
     newNormal: "Neuer Normalwert",
     newNormalHint: "Das Gerät hat eine neue Aufgabe: Normalwerte ab jetzt neu lernen",
@@ -584,6 +607,9 @@ const TIER_STYLE = {
   discard: ["#8b8d98", "mdi:minus-circle-outline"],
 };
 
+// Findings of these detectors are shown together when there are several.
+const GROUPED_DETECTORS = ["unavailable", "stale", "battery_low"];
+
 const DETECTOR_ICONS = {
   window_rain: "mdi:weather-pouring",
   open_too_long: "mdi:window-open-variant",
@@ -662,6 +688,7 @@ class NudoroPanel extends HTMLElement {
     this._setup = null;
     this._group = null;
     this._groups = {};
+    this._expandedGroups = new Set();
     this._form = null;
     this._confirmRemove = null;
     this.shadowRoot.addEventListener("click", (event) => this._onClick(event));
@@ -970,6 +997,15 @@ class NudoroPanel extends HTMLElement {
       this._setOption("nudoro/set_all_clear", { enabled });
       this._data.delivery.all_clear = enabled;
       this._render();
+    } else if (action === "toggle-group") {
+      if (!this._expandedGroups.delete(value)) {
+        this._expandedGroups.add(value);
+      }
+      this._render();
+    } else if (action === "ack-group") {
+      this._actOnGroup("nudoro/acknowledge_many", value);
+    } else if (action === "later-group") {
+      this._actOnGroup("nudoro/snooze_many", value);
     } else if (action === "open-entity") {
       this._openEntity(value);
     } else if (action === "new-normal") {
@@ -1206,7 +1242,115 @@ class NudoroPanel extends HTMLElement {
     if (!findings.length) {
       return this._empty(emptyKey);
     }
-    return findings.map((f) => this._renderFinding(f, mode)).join("");
+    if (mode !== "open") {
+      return findings.map((f) => this._renderFinding(f, mode)).join("");
+    }
+    // Several silent devices, stuck sensors or weak batteries: one card each,
+    // with the devices inside, where the most important of them would be.
+    const groups = {};
+    for (const f of findings) {
+      if (GROUPED_DETECTORS.includes(f.detector)) {
+        (groups[f.detector] ||= []).push(f);
+      }
+    }
+    const shown = new Set();
+    return findings
+      .map((f) => {
+        const group = groups[f.detector];
+        if (!group || group.length < 2) {
+          return this._renderFinding(f, mode);
+        }
+        if (shown.has(f.detector)) {
+          return "";
+        }
+        shown.add(f.detector);
+        return this._renderFindingGroup(f.detector, group);
+      })
+      .join("");
+  }
+
+  // The reason without the name in front: the row shows the name already.
+  _reasonWithout(f, name) {
+    const reason = this._reason(f);
+    return reason.startsWith(name) ? reason.slice(name.length).replace(/^[\s:]+/, "") : reason;
+  }
+
+  _openGroup(detector) {
+    return (this._data?.open || []).filter((f) => f.detector === detector);
+  }
+
+  async _actOnGroup(type, detector) {
+    const ids = this._openGroup(detector).map((f) => f.uid);
+    if (!ids.length) {
+      return;
+    }
+    ids.forEach((id) => this._busy.add(id));
+    this._render();
+    try {
+      await this._hass.callWS({ type, finding_ids: ids });
+      this._error = null;
+    } catch (err) {
+      this._error = errorText(err);
+    }
+    ids.forEach((id) => this._busy.delete(id));
+    await this._load();
+  }
+
+  _renderFindingGroup(detector, items) {
+    const first = items[0];
+    const color = CATEGORY_COLORS[first.category] || "#8b8d98";
+    const expanded = this._expandedGroups.has(detector);
+    const names = items.map((f) => (f.reason_data || {}).entity || (f.reason_data || {}).source || "?");
+    const preview = names.slice(0, 4).join(", ") + (names.length > 4 ? ` +${names.length - 4}` : "");
+    const areas = [...new Set(items.flatMap((f) => f.areas || []))];
+    const tierKey = items.some((f) => f.severity === "critical") ? "critical" : first.tier || "pull_only";
+    const [tierColor, tierIcon] = TIER_STYLE[tierKey] || TIER_STYLE.pull_only;
+    const tierLabel = tierKey === "critical" ? this._t("critical") : TIERS[this._lang][tierKey] || tierKey;
+    const busy = items.some((f) => this._busy.has(f.uid)) ? "disabled" : "";
+    const rows = expanded
+      ? `<div class="group-rows">${items
+          .map((f) => {
+            const uid = escapeHtml(f.uid);
+            const target = (f.entity_ids || [])[0];
+            const name = (f.reason_data || {}).entity || this._reason(f);
+            return `<div class="group-row">
+              <div class="group-row-text">
+                ${
+                  target
+                    ? `<button class="member-name" data-action="open-entity" data-value="${escapeHtml(target)}" title="${this._e("openEntity")}">${escapeHtml(name)}</button>`
+                    : `<span class="member-name">${escapeHtml(name)}</span>`
+                }
+                <div class="meta">${escapeHtml([this._reasonWithout(f, name), ...(f.areas || [])].join(" · "))}</div>
+              </div>
+              <button class="icon-btn small" data-action="acknowledge" data-id="${uid}" title="${this._e("acknowledge")}"
+                aria-label="${this._e("acknowledge")}" ${this._busy.has(f.uid) ? "disabled" : ""}><ha-icon icon="mdi:check"></ha-icon></button>
+            </div>`;
+          })
+          .join("")}</div>`
+      : "";
+    return `
+      <article class="card finding grouped" style="--cat:${color}">
+        <div class="finding-head">
+          <div class="cat-icon"><ha-icon icon="${DETECTOR_ICONS[detector] || ICONS[first.category] || "mdi:information-outline"}"></ha-icon></div>
+          <div class="finding-text">
+            <div class="eyebrow"><span class="tier" style="--tier:${tierColor}"><ha-icon icon="${tierIcon}"></ha-icon>${escapeHtml(tierLabel)}</span>
+              <span class="category">${escapeHtml(CATEGORIES[this._lang][first.category] || first.category)}</span></div>
+            <div class="reason">${this._e(`groupTitle_${detector}`, { count: items.length })}</div>
+            <div class="meta">${escapeHtml(preview)}${areas.length ? ` · ${escapeHtml(areas.slice(0, 3).join(", "))}` : ""}</div>
+          </div>
+        </div>
+        ${rows}
+        <div class="actions">
+          <div class="primary-actions">
+            <button class="btn primary" data-action="ack-group" data-value="${detector}" ${busy}><ha-icon icon="mdi:check-all"></ha-icon>${this._e("ackAll")}</button>
+            <button class="btn" data-action="later-group" data-value="${detector}" ${busy}><ha-icon icon="mdi:clock-outline"></ha-icon>${this._e("laterAll")}</button>
+          </div>
+          <div class="secondary-actions">
+            <button class="btn" data-action="toggle-group" data-value="${detector}" aria-expanded="${expanded}">
+              <ha-icon icon="${expanded ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon>${this._e(expanded ? "hideAll" : "showAll")}</button>
+          </div>
+        </div>
+      </article>`;
   }
 
   _renderLog(data) {
@@ -1870,6 +2014,11 @@ const STYLES = `
   .finding.critical { border-color: color-mix(in srgb, #e5484d 55%, transparent); }
   .finding.closed { opacity: 0.8; }
   .finding-head { display: flex; gap: 12px; align-items: flex-start; }
+  .group-rows { margin: 10px 0 0 52px; border-top: 1px solid var(--line); }
+  .group-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+  .group-row-text { flex: 1; min-width: 0; }
+  .group-row .member-name { display: block; font-weight: 500; }
+  .group-row .meta { overflow: hidden; text-overflow: ellipsis; }
   .cat-icon {
     width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none;
     background: color-mix(in srgb, var(--cat) 16%, transparent); color: var(--cat);
@@ -2147,7 +2296,7 @@ const STYLES = `
     .finding { padding: 14px 12px 8px 16px; }
     .cat-icon { width: 34px; height: 34px; border-radius: 10px; }
     .cat-icon ha-icon { --mdc-icon-size: 18px; }
-    .importance, .explain, .rating { margin-left: 0; }
+    .importance, .explain, .rating, .group-rows { margin-left: 0; }
     .actions { padding-left: 0; }
     .part { grid-template-columns: 1fr auto; }
     .part-bar { grid-column: 1 / -1; grid-row: 2; }
