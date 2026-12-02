@@ -17,13 +17,13 @@ from custom_components.nudoro.core.detectors.openings import (
     WindowRainDetector,
     open_openings,
 )
-from custom_components.nudoro.core.models import Category
+from custom_components.nudoro.core.models import Category, Finding
 from custom_components.nudoro.core.snapshot import (
     EntitySnapshot,
     HouseSnapshot,
     learn_open_habit,
 )
-from custom_components.nudoro.core.texts import finding_text
+from custom_components.nudoro.core.texts import digest_lines, finding_text
 
 from .helpers import NOW, entity, snapshot
 
@@ -567,3 +567,69 @@ class TestLearnedOpenTimes:
         assert finding_text(finding, "en") == (
             "Garagentor has been open for 20 min (opened by Ina)"
         )
+
+
+class TestOneFindingPerDevice:
+    """A device that drops out is one finding, not one per entity."""
+
+    def test_unavailable_device(self) -> None:
+        parts = [
+            replace(
+                entity(
+                    f"sensor.flur_{kind}",
+                    "unavailable",
+                    device_class=kind,
+                    since=timedelta(hours=8),
+                    device_id="flur",
+                    platform="zha",
+                ),
+                device_name="Klima Flur",
+            )
+            for kind in ("temperature", "humidity")
+        ]
+        lonely = entity(
+            "binary_sensor.keller",
+            "unavailable",
+            device_class="door",
+            since=timedelta(hours=7),
+        )
+        findings = UnavailableDetector().evaluate(snapshot(*parts, lonely), NONE)
+        assert sorted(f.key for f in findings) == [
+            "unavailable:binary_sensor.keller",
+            "unavailable:device:flur",
+        ]
+        device = next(f for f in findings if f.key.endswith(":flur"))
+        assert device.entity_ids == ("sensor.flur_temperature", "sensor.flur_humidity")
+        assert finding_text(device, "de") == (
+            "Klima Flur meldet sich seit 8 h nicht (2 Entitäten)"
+        )
+
+
+def test_brief_lists_silent_devices_together() -> None:
+    """Several silent devices are one line in the daily brief."""
+    silent = [
+        Finding(
+            key=f"unavailable:{i}",
+            detector="unavailable",
+            category=Category.DEVICE_HEALTH,
+            reason="silent",
+            reason_key="unavailable",
+            reason_data={"entity": f"Sensor {i}", "hours": 7},
+        )
+        for i in range(7)
+    ]
+    door = Finding(
+        key="open_too_long:door",
+        detector="open_too_long",
+        category=Category.SECURITY,
+        reason="open",
+        reason_key="open_too_long",
+        reason_data={"entity": "Haustür", "minutes": 20},
+    )
+    lines = digest_lines([silent[0], door, *silent[1:]], "de")
+    assert lines == [
+        "7 Geräte melden sich nicht: "
+        "Sensor 0, Sensor 1, Sensor 2, Sensor 3, Sensor 4 +2",
+        "Haustür ist seit 20 min offen",
+    ]
+    assert digest_lines(silent[:1], "en") == ["Sensor 0 has not reported for 7 h"]

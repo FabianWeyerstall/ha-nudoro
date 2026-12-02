@@ -65,6 +65,8 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_new_normal,
         ws_set_shadow,
         ws_set_all_clear,
+        ws_acknowledge_many,
+        ws_snooze_many,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.data[_REGISTERED] = True
@@ -485,3 +487,58 @@ def ws_set_all_clear(
         return
     runtime.set_options({CONF_ALL_CLEAR: msg["enabled"]}, reload=False)
     connection.send_result(msg["id"], {"all_clear": msg["enabled"]})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/acknowledge_many",
+        vol.Required("finding_ids"): [str],
+    }
+)
+@callback
+def ws_acknowledge_many(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Acknowledge a whole group of findings, such as every silent device."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    now = dt_util.utcnow()
+    done: list[str] = []
+    for uid in msg["finding_ids"]:
+        try:
+            finding = runtime.store.acknowledge(uid, now)
+        except KeyError:
+            continue
+        done.append(uid)
+        hass.async_create_task(runtime.async_clear_notifications(finding))
+    runtime.async_store_changed()
+    connection.send_result(msg["id"], {"acknowledged": done})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "nudoro/snooze_many",
+        vol.Required("finding_ids"): [str],
+        vol.Optional("minutes", default=60): vol.All(
+            int, vol.Range(min=1, max=MAX_SNOOZE_MINUTES)
+        ),
+    }
+)
+@websocket_api.async_response
+async def ws_snooze_many(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Put a whole group of findings aside for a while."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Nudoro is not set up")
+        return
+    until = dt_util.utcnow() + timedelta(minutes=msg["minutes"])
+    done: list[str] = []
+    for uid in msg["finding_ids"]:
+        if (finding := runtime.store.find(uid)) is not None:
+            await runtime.async_snooze(finding, until)
+            done.append(uid)
+    connection.send_result(msg["id"], {"snoozed": done})

@@ -9,7 +9,7 @@ from typing import Final
 
 from ..models import Category, Finding
 from ..snapshot import EntitySnapshot, HouseSnapshot, is_excluded
-from .base import entity_finding
+from .base import by_device, device_finding, entity_finding
 
 # Integrations whose batteries belong to phones, watches and tablets.
 RECHARGEABLE_PLATFORMS: Final = frozenset({"mobile_app", "icloud", "icloud3"})
@@ -292,27 +292,32 @@ class UnavailableDetector:
         outages = find_outages(snapshot)
         for outage in outages.values():
             findings.append(_outage_finding(self.id, outage, snapshot.now))
-        for entity in availability_watched(snapshot):
-            if entity.available or entity.platform in outages:
-                continue
-            elapsed = entity.unchanged_for(snapshot.now)
-            if elapsed < self.threshold:
-                continue
-            hours = int(elapsed.total_seconds() // 3600)
-            critical_role = (
-                entity.domain == "lock" or entity.device_class in SAFETY_DEVICE_CLASSES
+        down = [
+            entity
+            for entity in availability_watched(snapshot)
+            if not entity.available
+            and entity.platform not in outages
+            and entity.unchanged_for(snapshot.now) >= self.threshold
+        ]
+        for entities in by_device(down).values():
+            hours = int(
+                max(e.unchanged_for(snapshot.now) for e in entities).total_seconds()
+                // 3600
+            )
+            critical_role = any(
+                e.domain == "lock" or e.device_class in SAFETY_DEVICE_CLASSES
+                for e in entities
             )
             findings.append(
-                entity_finding(
+                device_finding(
                     self.id,
-                    entity,
+                    entities,
                     category=Category.DEVICE_HEALTH,
-                    reason=f"{entity.owner_name} has been unavailable for {hours} h",
+                    reason=f"{entities[0].owner_name} unavailable for {hours} h",
                     reason_data={"hours": hours},
                     urgency=0.5 if critical_role else 0.3,
                     importance=0.9 if critical_role else 0.4,
                     detected_at=snapshot.now,
-                    name=entity.owner_name,
                 )
             )
         return findings
@@ -341,31 +346,33 @@ class StaleDetector:
     ) -> list[Finding]:
         """Return a finding for every stuck sensor."""
         findings: list[Finding] = []
+        stuck: list[EntitySnapshot] = []
         for entity in snapshot.relevant(["sensor"], _STALE_CLASSES):
             if is_excluded(entity, "availability"):
                 continue
             if entity.state_class != "measurement" or not entity.available:
                 continue
-            silent = entity.silent_for(snapshot.now)
-            if silent < self.after:
+            if entity.silent_for(snapshot.now) < self.after:
                 continue
             if not any(
                 other.device_class == "battery"
                 for other in snapshot.device_entities(entity.device_id)
             ):
                 continue
+            stuck.append(entity)
+        for entities in by_device(stuck).values():
+            silent = max(e.silent_for(snapshot.now) for e in entities)
             hours = int(silent.total_seconds() // 3600)
             findings.append(
-                entity_finding(
+                device_finding(
                     self.id,
-                    entity,
+                    entities,
                     category=Category.DEVICE_HEALTH,
-                    reason=f"{entity.owner_name} has sent no new value for {hours} h",
+                    reason=f"{entities[0].owner_name} sent nothing new for {hours} h",
                     reason_data={"hours": hours},
                     urgency=0.2,
                     importance=0.4,
                     detected_at=snapshot.now,
-                    name=entity.owner_name,
                 )
             )
         return findings
