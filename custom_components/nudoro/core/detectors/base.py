@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -57,4 +58,51 @@ def entity_finding(
         areas=(entity.area,) if entity.area else (),
         entity_ids=(entity.entity_id,),
         detected_at=detected_at,
+    )
+
+
+def by_device(entities: Iterable[EntitySnapshot]) -> dict[str, list[EntitySnapshot]]:
+    """Group entities by their device; entities without one stand alone."""
+    devices: dict[str, list[EntitySnapshot]] = {}
+    for entity in entities:
+        devices.setdefault(entity.device_id or entity.entity_id, []).append(entity)
+    return devices
+
+
+def device_finding(
+    detector_id: str,
+    entities: Sequence[EntitySnapshot],
+    *,
+    category: Category,
+    reason: str,
+    reason_data: Mapping[str, Any],
+    urgency: float,
+    importance: float,
+    detected_at: datetime,
+) -> Finding:
+    """Build one finding about a device and the entities of it concerned.
+
+    A sensor with temperature, humidity and battery that drops out is one
+    device, so it is one finding, named after the device.
+    """
+    first = entities[0]
+    finding = entity_finding(
+        detector_id,
+        first,
+        category=category,
+        reason=reason,
+        reason_data={**reason_data, "count": len(entities)}
+        if len(entities) > 1
+        else reason_data,
+        urgency=urgency,
+        importance=importance,
+        detected_at=detected_at,
+        name=first.owner_name,
+    )
+    if first.device_id is None:
+        return finding
+    return replace(
+        finding,
+        key=f"{detector_id}:device:{first.device_id}",
+        entity_ids=tuple(e.entity_id for e in entities),
     )

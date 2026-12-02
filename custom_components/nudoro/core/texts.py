@@ -7,7 +7,7 @@ Unknown keys fall back to the English ``reason`` the detector wrote.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from .models import Finding
@@ -75,7 +75,10 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "nobody_home_open": lambda d: f"Nobody is home and {d['entity']} is open",
         "battery_low": lambda d: _battery(d, "en"),
-        "unavailable": lambda d: f"{d['entity']} has not reported for {d['hours']} h",
+        "unavailable": lambda d: (
+            f"{d['entity']} has not reported for {d['hours']} h"
+            + (f" ({d['count']} entities)" if d.get("count") else "")
+        ),
         "unavailable_group": lambda d: (
             f"{d['source']}: {d['count']} of {d['total']} devices unreachable "
             f"together for {_span(d['minutes'], 'en')}, most likely the "
@@ -106,7 +109,10 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"({_amount(d, 'value', 'en')} instead of about "
             f"{_amount(d, 'expected', 'en')})"
         ),
-        "stale": lambda d: f"{d['entity']} has sent no new value for {d['hours']} h",
+        "stale": lambda d: (
+            f"{d['entity']} has sent no new value for {d['hours']} h"
+            + (f" ({d['count']} sensors)" if d.get("count") else "")
+        ),
         "baseline_season_high": lambda d: (
             f"{d['entity']}: last 7 days more than usual for this time of year "
             f"({_amount(d, 'value', 'en')} instead of about "
@@ -160,7 +166,10 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
             f"Niemand ist zu Hause und {d['entity']} ist offen"
         ),
         "battery_low": lambda d: _battery(d, "de"),
-        "unavailable": lambda d: f"{d['entity']} meldet sich seit {d['hours']} h nicht",
+        "unavailable": lambda d: (
+            f"{d['entity']} meldet sich seit {d['hours']} h nicht"
+            + (f" ({d['count']} Entitäten)" if d.get("count") else "")
+        ),
         "unavailable_group": lambda d: (
             f"{d['source']}: {d['count']} von {d['total']} Geräten seit "
             f"{_span(d['minutes'], 'de')} gleichzeitig nicht erreichbar, "
@@ -193,6 +202,7 @@ _TEMPLATES: Final[Mapping[str, Mapping[str, _Template]]] = {
         ),
         "stale": lambda d: (
             f"{d['entity']} sendet seit {d['hours']} h keinen neuen Wert"
+            + (f" ({d['count']} Sensoren)" if d.get("count") else "")
         ),
         "baseline_season_high": lambda d: (
             f"{d['entity']}: letzte 7 Tage mehr als für diese Jahreszeit üblich "
@@ -249,6 +259,9 @@ _UI: Final[Mapping[str, Mapping[str, str]]] = {
         "later": "Later",
         "nothing": "Nothing notable right now.",
         "digest_nothing": "Nothing new, all is well.",
+        "group_unavailable": "{count} devices not reporting: {names}",
+        "group_stale": "{count} sensors sending nothing new: {names}",
+        "group_battery_low": "{count} batteries low: {names}",
         "resolved_title": "All clear",
         "resolved": "{subject}: back to normal.",
         "digest_shadow": "Shadow mode is on: findings are not sent yet.",
@@ -264,6 +277,9 @@ _UI: Final[Mapping[str, Mapping[str, str]]] = {
         "later": "Später",
         "nothing": "Gerade gibt es nichts Bemerkenswertes.",
         "digest_nothing": "Nichts Neues, alles in Ordnung.",
+        "group_unavailable": "{count} Geräte melden sich nicht: {names}",
+        "group_stale": "{count} Sensoren senden nichts Neues: {names}",
+        "group_battery_low": "{count} Batterien schwach: {names}",
         "resolved_title": "Entwarnung",
         "resolved": "{subject}: wieder in Ordnung.",
         "digest_shadow": "Schattenmodus ist an: Befunde werden noch nicht gesendet.",
@@ -298,3 +314,40 @@ def finding_text(finding: Finding, language: str) -> str:
         return template(finding.reason_data)
     except (KeyError, TypeError, ValueError):
         return finding.reason
+
+
+# Detectors whose findings are listed together, one line per kind.
+GROUPED_DETECTORS: Final = ("unavailable", "stale", "battery_low")
+
+
+def digest_lines(findings: Sequence[Finding], language: str) -> list[str]:
+    """Return the brief's lines: one per finding, silent devices together.
+
+    Two or more silent devices, stuck sensors or weak batteries become one
+    line with their names, so a long outage does not flood the brief.
+    """
+    groups: dict[str, list[Finding]] = {}
+    for finding in findings:
+        if finding.detector in GROUPED_DETECTORS:
+            groups.setdefault(finding.detector, []).append(finding)
+    lines: list[str] = []
+    done: set[str] = set()
+    for finding in findings:
+        group = groups.get(finding.detector, [])
+        if len(group) < 2:
+            lines.append(finding_text(finding, language))
+            continue
+        if finding.detector in done:
+            continue
+        done.add(finding.detector)
+        names = [
+            str(f.reason_data.get("entity") or f.reason_data.get("source"))
+            for f in group
+        ]
+        shown = ", ".join(names[:5]) + (f" +{len(names) - 5}" if len(names) > 5 else "")
+        lines.append(
+            ui_text(f"group_{finding.detector}", language).format(
+                count=len(group), names=shown
+            )
+        )
+    return lines
